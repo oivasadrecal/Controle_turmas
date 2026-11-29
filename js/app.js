@@ -527,9 +527,78 @@
 
   const STORAGE_KEY = 'controle_turmas_light_v2';
   let linkedFileHandle = null;
+  let cloudConnected = false;
+  let unsubscribeCloud = null;
 
   function cloneInitialDb() {
     return JSON.parse(JSON.stringify(window.TURMAS_INITIAL_DB));
+  }
+
+  function loadLocalDbOrInitial() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return ensureDbSchema(JSON.parse(raw));
+    } catch (err) {
+      console.error('Erro ao ler cache local:', err);
+    }
+    return ensureDbSchema(cloneInitialDb());
+  }
+
+  function startCloudRealtimeSync() {
+    if (!window.TurmasFirebase || !window.TurmasFirebase.isAvailable()) return;
+    if (unsubscribeCloud) {
+      unsubscribeCloud();
+      unsubscribeCloud = null;
+    }
+
+    let remoteToastTimer = null;
+    const notifyRemoteUpdate = (alsoReloadDay) => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      } catch (e) {
+        // ignore quota errors
+      }
+      refreshDatalists();
+      renderAllTabs();
+      if (alsoReloadDay && !isDirty) {
+        loadCurrentDay();
+      } else {
+        updateGuardaCountsAndBanner();
+        renderAvailableChips();
+      }
+      setSaveIndicator('saved', 'Nuvem sincronizada ☁️');
+      clearTimeout(remoteToastTimer);
+      remoteToastTimer = setTimeout(() => {
+        showToast(
+          isDirty
+            ? '☁️ Outro dispositivo salvou alterações (suas edições atuais foram mantidas).'
+            : '☁️ Escala atualizada em tempo real pela nuvem!'
+        );
+      }, 250);
+    };
+
+    unsubscribeCloud = window.TurmasFirebase.subscribe({
+      onStateChange: (remoteState) => {
+        if (!db) return;
+        const currentDays = db.escalasDiarias || {};
+        db = ensureDbSchema({ ...remoteState, escalasDiarias: currentDays });
+        delete db._needsSaveAfterMigration;
+        notifyRemoteUpdate(true);
+      },
+      onDayChange: (dayKey, dayEntry) => {
+        if (!db) return;
+        if (!db.escalasDiarias) db.escalasDiarias = {};
+        db.escalasDiarias[dayKey] = dayEntry;
+        const isCurrentView = dayKey === getDayKey(selectedDate, selectedGuarda);
+        notifyRemoteUpdate(isCurrentView);
+      },
+      onDayRemoved: (dayKey) => {
+        if (!db || !db.escalasDiarias) return;
+        delete db.escalasDiarias[dayKey];
+        const isCurrentView = dayKey === getDayKey(selectedDate, selectedGuarda);
+        notifyRemoteUpdate(isCurrentView);
+      },
+    });
   }
 
   async function writeLinkedFileIfAny() {
@@ -547,41 +616,119 @@
   }
 
   async function loadDb() {
-    setSaveIndicator('saving', 'Carregando...');
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        db = ensureDbSchema(JSON.parse(raw));
-        if (db._needsSaveAfterMigration) {
+    setSaveIndicator('saving', 'Conectando à nuvem...');
+    const fb = window.TurmasFirebase;
+    if (fb && fb.isAvailable()) {
+      try {
+        const res = await fb.loadAll();
+        if (res.available && res.exists && res.data) {
+          db = ensureDbSchema(res.data);
+          const needsMigSave = Boolean(db._needsSaveAfterMigration);
           delete db._needsSaveAfterMigration;
           localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+          cloudConnected = true;
+          setSaveIndicator('saved', 'Nuvem sincronizada ☁️');
+          refreshDatalists();
+          loadCurrentDay();
+          renderAllTabs();
+          startCloudRealtimeSync();
+          if (needsMigSave) {
+            fb.saveState(db).catch((e) => console.error('Erro ao salvar migração na nuvem:', e));
+          }
+          return;
         }
-      } else {
-        db = ensureDbSchema(cloneInitialDb());
+
+        if (res.available && !res.exists) {
+          // Primeiro acesso com banco vazio no Firebase: envia os dados locais/iniciais para a nuvem
+          db = loadLocalDbOrInitial();
+          delete db._needsSaveAfterMigration;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+          await fb.saveState(db);
+          await fb.syncAllDays(db.escalasDiarias || {});
+          cloudConnected = true;
+          setSaveIndicator('saved', 'Nuvem sincronizada ☁️');
+          refreshDatalists();
+          loadCurrentDay();
+          renderAllTabs();
+          startCloudRealtimeSync();
+          showToast('☁️ Firebase conectado! Base inicial enviada para a nuvem.');
+          return;
+        }
+      } catch (err) {
+        console.error('Falha ao carregar Firebase, usando cache local:', err);
+        cloudConnected = false;
+        showToast('⚠️ Sem acesso à nuvem no momento — carregado do navegador.');
+      }
+    }
+
+    // Fallback local (offline ou sem SDK Firebase)
+    try {
+      db = loadLocalDbOrInitial();
+      if (db._needsSaveAfterMigration) {
         delete db._needsSaveAfterMigration;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      } else {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
       }
-      setSaveIndicator('saved', 'Salvo no navegador ✓');
+      setSaveIndicator('saved', 'Salvo no navegador (local)');
       refreshDatalists();
       loadCurrentDay();
       renderAllTabs();
     } catch (err) {
       console.error(err);
       db = ensureDbSchema(cloneInitialDb());
-      setSaveIndicator('saved', 'Salvo no navegador ✓');
+      setSaveIndicator('saved', 'Salvo no navegador (local)');
       refreshDatalists();
       loadCurrentDay();
       renderAllTabs();
     }
   }
 
-  async function persistDb(silent = false) {
+  async function persistDb(silent = false, options = {}) {
     if (!db) return;
-    setSaveIndicator('saving', 'Salvando...');
+    setSaveIndicator('saving', 'Salvando na nuvem...');
+    let localOk = false;
+    let wroteFile = false;
     try {
       db.atualizadoEm = new Date().toISOString();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-      const wroteFile = await writeLinkedFileIfAny();
+      localOk = true;
+      wroteFile = await writeLinkedFileIfAny();
+    } catch (err) {
+      console.error('Erro ao salvar localmente:', err);
+    }
+
+    const fb = window.TurmasFirebase;
+    if (fb && fb.isAvailable()) {
+      try {
+        await fb.saveState(db);
+        if (options.syncAllDays) {
+          await fb.syncAllDays(db.escalasDiarias || {});
+        } else if (options.dayKey && db.escalasDiarias && db.escalasDiarias[options.dayKey]) {
+          await fb.saveDay(options.dayKey, db.escalasDiarias[options.dayKey]);
+        }
+        cloudConnected = true;
+        if (!unsubscribeCloud) startCloudRealtimeSync();
+        setSaveIndicator(
+          'saved',
+          wroteFile && linkedFileHandle
+            ? `Nuvem ☁️ + ${linkedFileHandle.name}`
+            : 'Nuvem sincronizada ☁️'
+        );
+        if (!silent) showToast('Dados salvos na nuvem com sucesso! ☁️');
+        return;
+      } catch (err) {
+        console.error('Erro ao salvar no Firebase:', err);
+        cloudConnected = false;
+        if (localOk) {
+          setSaveIndicator('error', 'Erro na nuvem (salvo local)');
+          if (!silent) showToast('⚠️ Erro ao salvar no Firebase — salvo localmente no navegador.');
+          return;
+        }
+      }
+    }
+
+    if (localOk) {
       setSaveIndicator(
         'saved',
         wroteFile && linkedFileHandle
@@ -589,10 +736,9 @@
           : 'Salvo no navegador ✓'
       );
       if (!silent) showToast('Dados salvos com sucesso!');
-    } catch (err) {
-      console.error(err);
-      setSaveIndicator('error', 'Erro ao salvar no navegador');
-      showToast('Erro ao salvar dados no navegador.');
+    } else {
+      setSaveIndicator('error', 'Erro ao salvar');
+      showToast('Erro ao salvar dados.');
     }
   }
 
@@ -1455,7 +1601,7 @@
     renderDuplasTable();
     renderViaturasAndConfig();
     const hasAutoMsg = anchoredCount > 0 || anchoredGestoresCampo.length > 0;
-    await persistDb(hasAutoMsg);
+    await persistDb(hasAutoMsg, { dayKey: key });
     if (hasAutoMsg) {
       const parts = [];
       if (anchoredCount > 0) parts.push(`${anchoredCount} colaborador(es)`);
@@ -2997,7 +3143,7 @@
       btnResetInitial.addEventListener('click', async () => {
         if (!confirm('Restaurar os dados iniciais padrão? As alterações feitas só neste navegador serão substituídas.')) return;
         db = ensureDbSchema(cloneInitialDb());
-        await persistDb(false);
+        await persistDb(false, { syncAllDays: true });
         refreshDatalists();
         loadCurrentDay();
         renderAllTabs();
@@ -3026,7 +3172,7 @@
         if (!Array.isArray(parsed.colaboradores)) throw new Error('Arquivo inválido');
         if (!confirm('Restaurar este backup substituirá todos os dados atuais. Continuar?')) return;
         db = parsed;
-        await persistDb(false);
+        await persistDb(false, { syncAllDays: true });
         refreshDatalists();
         loadCurrentDay();
         renderAllTabs();
