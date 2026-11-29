@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Controle de Apresentação das Turmas</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-area">
+      <div class="light-logo" aria-label="Light">
+        <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">
+          <circle cx="20" cy="20" r="17" fill="none" stroke="#009a93" stroke-width="3.2" />
+          <path d="M22 8 L11 22 H19 L17 32 L29 18 H21 Z" fill="#009a93" />
+        </svg>
+        <span class="light-word">Light</span>
+      </div>
+      <div class="title-block">
+        <h1>Controle de Apresentação das Turmas</h1>
+      </div>
+      <span class="badge-apresentacao">APRESENTAÇÃO</span>
+    </div>
+
+    <div class="topbar-right">
+      <span id="saveIndicator" class="save-indicator saved">Sincronizado</span>
+    </div>
+  </header>
+
+  <nav class="tabs-bar" role="tablist">
+    <button class="tab-btn active" data-tab="apresentacao" role="tab">
+      <span class="tab-icon">📋</span> Apresentação do Dia
+    </button>
+    <button class="tab-btn" data-tab="colaboradores" role="tab">
+      <span class="tab-icon">👥</span> Colaboradores &amp; Escala 4x2
+      <span id="tabCountColab" class="tab-pill">0</span>
+    </button>
+    <button class="tab-btn" data-tab="duplas" role="tab">
+      <span class="tab-icon">🤝</span> Duplas Salvas
+      <span id="tabCountDuplas" class="tab-pill">0</span>
+    </button>
+    <button class="tab-btn" data-tab="viaturas" role="tab">
+      <span class="tab-icon">🚐</span> Viaturas &amp; Padrões
+    </button>
+  </nav>
+
+  <main class="main-container">
+    <!-- ==================== ABA 1: APRESENTAÇÃO DO DIA ==================== -->
+    <section id="tab-apresentacao" class="tab-panel active">
+      <div class="control-bar">
+        <div class="date-controls">
+          <button id="btnPrevDay" class="btn btn-outline" title="Dia anterior">◀</button>
+          <input type="date" id="inputDate" class="date-input" />
+          <button id="btnToday" class="btn btn-outline">Hoje</button>
+          <button id="btnNextDay" class="btn btn-outline" title="Próximo dia">▶</button>
+          <span id="dateReadable" class="date-readable"></span>
+        </div>
+
+        <div class="guarda-controls" role="group" aria-label="Selecionar Guarda">
+          <button class="guarda-pill active" data-guarda="MANHÃ">MANHÃ <small>06h / 07h</small> <span class="guarda-count" id="countGuardaMANHÃ">0</span></button>
+          <button class="guarda-pill" data-guarda="TARDE">TARDE <small>14h–23h</small> <span class="guarda-count" id="countGuardaTARDE">0</span></button>
+          <button class="guarda-pill" data-guarda="NOITE">NOITE <small>22h–07h</small> <span class="guarda-count" id="countGuardaNOITE">0</span></button>
+        </div>
+
+        <div class="status-controls">
+          <label class="batch-field" title="Aplica o Gestor Campo escolhido em todas as linhas desta guarda">
+            Gestor Campo:
+            <select id="quickGestorCampo" class="select-input-sm">
+              <option value="">Selecionar...</option>
+            </select>
+          </label>
+          <label class="batch-field" title="Aplica o Gestor de Apoio escolhido em todas as linhas desta guarda">
+            Gestor Apoio:
+            <select id="quickGestorApoio" class="select-input-sm">
+              <option value="">Selecionar...</option>
+            </select>
+          </label>
+          <span id="dayStatusBadge" class="day-status empty">Escala vazia</span>
+        </div>
+      </div>
+
+      <div class="action-bar">
+        <div class="action-group-left">
+          <button id="btnAutoFill" class="btn btn-auto">
+            ⚡ Preenchimento Automático
+          </button>
+          <button id="btnSaveDay" class="btn btn-primary">
+            💾 Salvar Escala
+          </button>
+          <label class="checkbox-inline" title="Ao salvar a escala do dia, salva automaticamente as duplas preenchidas para os próximos preenchimentos automáticos (acompanhando o rodízio 4x2)">
+            <input type="checkbox" id="chkSyncDuplas" checked />
+            <span>Salvar duplas como padrão</span>
+          </label>
+          <label class="checkbox-inline" title="Novos colaboradores já começam automaticamente no 1º dia nesta data. Marque isto apenas se quiser REINICIAR a data base de quem já tinha escala.">
+            <input type="checkbox" id="chkResetCycle" />
+            <span>Reiniciar 1º dia 4x2 nesta data</span>
+          </label>
+        </div>
+
+        <div class="action-group-right">
+          <button id="btnModal24h" class="btn btn-24h" title="Cadastrar equipes na escala 24h (4 Manhã → 2 Folgas → 4 Madrugada → 2 Folgas → 4 Tarde → 2 Folgas)">🔄 Escala 24h (4x2)</button>
+          <button id="btnModalSegSex" class="btn btn-segsex">🗓️ Seg–Sex (07h / 14h)</button>
+          <button id="btnAddRow" class="btn btn-secondary">+ Nova Linha</button>
+          <button id="btnExportXlsx" class="btn btn-excel">📥 Exportar Excel (.xlsx)</button>
+          <button id="btnClearDay" class="btn btn-danger-outline">🗑️ Limpar</button>
+        </div>
+      </div>
+
+      <div class="summary-strip" id="summaryStrip">
+        <div class="summary-item">
+          <span class="summary-label">Turmas preenchidas</span>
+          <strong id="sumTurmas">0</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Colaboradores alocados</span>
+          <strong id="sumAlocados">0</strong>
+        </div>
+        <div class="summary-item">
+          <span class="summary-label">Escalados livres nesta guarda</span>
+          <strong id="sumLivres">0</strong>
+        </div>
+        <div class="summary-item summary-alerts" id="sumAlertBox" style="display:none;">
+          <span class="summary-label">⚠️ Alertas</span>
+          <strong id="sumAlertText">0</strong>
+        </div>
+      </div>
+
+      <div id="alertBanner" class="alert-banner" style="display:none;"></div>
+      <div id="shiftInfoBanner" class="info-banner" style="display:none;"></div>
+
+      <div class="sheet-wrapper">
+        <table class="sheet-table" id="apresentacaoTable">
+          <thead>
+            <tr>
+              <th class="col-idx">#</th>
+              <th class="col-data">Data</th>
+              <th class="col-guarda">Guarda</th>
+              <th class="col-gestor">Gestor TOR</th>
+              <th class="col-gestor">Gestor Campo</th>
+              <th class="col-gestor-sm">Gestor Apoio</th>
+              <th class="col-mat">Matrícula Elet 1</th>
+              <th class="col-nome">Nome Elet 1</th>
+              <th class="col-mat">Matrícula Elet 2</th>
+              <th class="col-nome">Nome Elet 2</th>
+              <th class="col-tel">Telefone</th>
+              <th class="col-auto">Auto</th>
+              <th class="col-tipo">Tipo</th>
+              <th class="col-hora">Horário LOGIN OFS</th>
+              <th class="col-vtofs">VIATURA OFS</th>
+              <th class="col-refeicao header-red">HORÁRIO REFEIÇÃO</th>
+              <th class="col-kit">KIT MD</th>
+              <th class="col-info">Informações de Guarda</th>
+              <th class="col-actions">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="apresentacaoBody"></tbody>
+        </table>
+      </div>
+
+      <section class="available-panel">
+        <div class="available-header">
+          <div>
+            <h3>Escalados para <span id="availGuardaLabel">MANHÃ</span> nesta data (<span id="availCount">0</span> disponíveis)</h3>
+            <p class="muted-text">Mostra automaticamente quem está escalado para este turno no rodízio 4x2 e ainda não está na tabela. Clique no nome para alocar.</p>
+          </div>
+          <input type="text" id="availSearch" class="search-input-sm" placeholder="Filtrar disponíveis..." />
+        </div>
+        <div id="availableChips" class="chips-grid"></div>
+      </section>
+    </section>
+
+    <!-- ==================== ABA 2: COLABORADORES & ESCALA 4x2 ==================== -->
+    <section id="tab-colaboradores" class="tab-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Colaboradores &amp; Escala 4x2 / Seg–Sex</h2>
+          <p class="muted-text">
+            <strong>4x2 Manhã/Tarde (16h):</strong> 4d Manhã (06:00–15:00) → 2 Folgas → 4d Tarde (14:00–23:00) → 2 Folgas.
+            <strong>4x2 24h:</strong> 4d Manhã → 2 Folgas → 4d Madrugada (22:00–07:00) → 2 Folgas → 4d Tarde → 2 Folgas.
+            <strong>Seg–Sex (07:00–16:00):</strong> entra automaticamente na guarda MANHÃ de segunda a sexta com login 07:00 e folga sáb/dom.
+          </p>
+        </div>
+        <button id="btnNewColab" class="btn btn-primary">+ Novo Colaborador</button>
+      </div>
+
+      <div class="filter-bar">
+        <input type="text" id="colabSearch" class="search-input" placeholder="Buscar por nome ou matrícula..." />
+        <select id="colabFilterEscala" class="select-input">
+          <option value="TODAS">Todos os Tipos de Escala</option>
+          <option value="4X2_MT">4x2 Manhã / Tarde (16h)</option>
+          <option value="4X2_24H">4x2 24h (Manhã / Madrugada / Tarde)</option>
+          <option value="4X2_MTN">4x2 Manhã / Tarde / Noite (3h)</option>
+          <option value="4X2_FIXO">4x2 Turno Fixo</option>
+          <option value="SEG_SEX_07">Seg a Sex (07:00–16:00)</option>
+          <option value="SEG_SEX_14">Seg a Sex (14:00–23:00)</option>
+          <option value="SEMANAL">Dias Fixos da Semana</option>
+        </select>
+        <select id="colabFilterStatus" class="select-input">
+          <option value="TODOS">Situação na data (Todas)</option>
+          <option value="MANHÃ">Trabalha MANHÃ na data</option>
+          <option value="TARDE">Trabalha TARDE na data</option>
+          <option value="NOITE">Trabalha NOITE na data</option>
+          <option value="FOLGA">Folga na data</option>
+          <option value="FERIAS">Em Férias / Afastado</option>
+        </select>
+        <div class="filter-spacer"></div>
+        <span id="colabShowingCount" class="muted-text"></span>
+      </div>
+
+      <div class="batch-bar">
+        <div class="batch-title">
+          <strong>Aplicar em lote (<span id="batchSelectedCount">0</span> selecionados):</strong>
+        </div>
+        <select id="batchPreset" class="select-input-sm">
+          <option value="">Escolher tipo de escala...</option>
+          <option value="4X2_MT">4x2 Manhã ↔ Tarde (16h — 06h/14h)</option>
+          <option value="4X2_24H">4x2 24h (Manhã → Madrugada → Tarde)</option>
+          <option value="4X2_MTN">4x2 Manhã ↔ Tarde ↔ Noite (3 turnos)</option>
+          <option value="SEG_SEX_07">Seg a Sex — 07:00 às 16:00 (MANHÃ)</option>
+          <option value="SEG_SEX_14">Seg a Sex — 14:00 às 23:00 (TARDE)</option>
+          <option value="4X2_FIXO_M">4x2 Fixo — Só MANHÃ (06h)</option>
+          <option value="4X2_FIXO_T">4x2 Fixo — Só TARDE (14h)</option>
+          <option value="4X2_FIXO_N">4x2 Fixo — Só NOITE (22h)</option>
+          <option value="SEG_SAB">Semanal: Seg a Sáb (MANHÃ)</option>
+        </select>
+        <label class="batch-field" id="batchDateWrap" style="display:none;">
+          Data base:
+          <input type="date" id="batchDataBase" class="date-input-sm" />
+        </label>
+        <label class="batch-field" id="batchOffsetWrap" style="display:none;">
+          Nesta data está no:
+          <select id="batchOffset" class="select-input-sm"></select>
+        </label>
+        <button id="btnApplyBatch" class="btn btn-auto-sm">Aplicar aos Selecionados</button>
+        <button id="btnSelectFiltered" class="btn btn-outline-sm">Selecionar Filtrados</button>
+        <button id="btnClearSelection" class="btn btn-outline-sm">Desmarcar</button>
+      </div>
+
+      <div class="table-card">
+        <table class="data-table" id="colabTable">
+          <thead>
+            <tr>
+              <th style="width:34px;"><input type="checkbox" id="chkAllColab" /></th>
+              <th style="width:88px;">Matrícula</th>
+              <th style="min-width:210px;">Nome Completo / Apelido</th>
+              <th style="width:170px;">Regime de Escala</th>
+              <th style="min-width:295px;">Configuração da Escala (Data Base &amp; Posição)</th>
+              <th style="width:130px;">Status</th>
+              <th style="width:195px;">Previsão 7 dias (a partir de <span id="colabRefDateLabel"></span>)</th>
+            </tr>
+          </thead>
+          <tbody id="colabBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 3: DUPLAS SALVAS ==================== -->
+    <section id="tab-duplas" class="tab-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Duplas &amp; Turmas Salvas</h2>
+          <p class="muted-text">
+            No modo <strong>Automático (segue escala 4x2)</strong>, a mesma dupla aparece automaticamente na <strong>MANHÃ</strong> (06:00–15:00) nos 4 dias de manhã, some nas 2 folgas, e aparece automaticamente na <strong>TARDE</strong> (14:00–23:00) nos 4 dias seguintes!
+          </p>
+        </div>
+        <button id="btnNewDupla" class="btn btn-primary">+ Nova Dupla</button>
+      </div>
+
+      <div id="duplasEmptyState" class="empty-card" style="display:none;">
+        <h3>Nenhuma dupla salva ainda</h3>
+        <p>Você pode cadastrar suas duplas aqui clicando em <strong>+ Nova Dupla</strong>, ou montar direto na aba <strong>Apresentação do Dia</strong> e clicar em <strong>Salvar Escala</strong> com a opção <em>"Salvar duplas como padrão"</em> marcada!</p>
+      </div>
+
+      <div class="table-card" id="duplasTableWrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Modo / Guarda</th>
+              <th>Elet 1 (Matrícula / Nome)</th>
+              <th>Elet 2 (Matrícula / Nome)</th>
+              <th>Auto / Tipo / Viatura OFS</th>
+              <th>Telefone</th>
+              <th>Login / Refeição</th>
+              <th>Informações de Guarda</th>
+              <th>Situação em <span id="duplasRefDateLabel"></span></th>
+              <th style="width:110px;">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="duplasBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== ABA 4: VIATURAS & PADRÕES ==================== -->
+    <section id="tab-viaturas" class="tab-panel">
+      <div class="settings-grid">
+        <div class="card">
+          <div class="card-header">
+            <h3>Cadastro de Viaturas</h3>
+            <button id="btnAddViatura" class="btn btn-primary btn-sm">+ Nova Viatura</button>
+          </div>
+          <p class="muted-text mb-12">Ao escolher o Auto ou Viatura OFS na planilha, o Tipo e o Telefone são preenchidos automaticamente.</p>
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Auto</th>
+                <th>Tipo</th>
+                <th>VIATURA OFS</th>
+                <th>Telefone</th>
+                <th style="width:70px;">Ação</th>
+              </tr>
+            </thead>
+            <tbody id="viaturasBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Escala 24h (4x2) — Gestores de Campo</h3>
+          </div>
+          <p class="muted-text mb-12">Ao colocar um Gestor de Campo na apresentação e salvar, o sistema grava o 1º dia dele e gira automaticamente na escala 24h: <strong>4 Manhã → 2 Folgas → 4 Madrugada → 2 Folgas → 4 Tarde → 2 Folgas</strong>.</p>
+          <table class="data-table" style="margin-bottom:14px;">
+            <thead>
+              <tr>
+                <th>Gestor de Campo</th>
+                <th>Situação / Previsão 7 dias</th>
+                <th style="width:85px;">Ação</th>
+              </tr>
+            </thead>
+            <tbody id="gestoresCampoEscalaBody"></tbody>
+          </table>
+
+          <hr class="divider" />
+
+          <div class="card-header">
+            <h3>Gestores &amp; Horários Padrão por Guarda</h3>
+          </div>
+          <p class="muted-text mb-12">Preenchidos automaticamente nas novas linhas e no Preenchimento Automático conforme o turno (Manhã, Tarde ou Noite).</p>
+          <div id="gestoresConfigArea" class="gestores-config"></div>
+
+          <hr class="divider" />
+
+          <div class="card-header">
+            <h3>Linhas Vazias e Backup</h3>
+          </div>
+          <div class="form-row-inline">
+            <label for="cfgLinhasVazias">Quantidade de linhas na escala vazia:</label>
+            <input type="number" id="cfgLinhasVazias" min="1" max="50" class="input-sm" style="width:80px;" />
+            <button id="btnSaveConfig" class="btn btn-primary btn-sm">Salvar Padrões</button>
+          </div>
+
+          <div class="backup-actions">
+            <button id="btnLinkLocalFile" class="btn btn-auto-sm" title="No Chrome/Edge, vincula um arquivo .json na sua pasta/OneDrive para salvar direto nele automaticamente">📁 Vincular Arquivo no PC</button>
+            <button id="btnDownloadBackup" class="btn btn-outline">⬇️ Baixar Backup (JSON)</button>
+            <label class="btn btn-outline file-btn">
+              ⬆️ Restaurar Backup (JSON)
+              <input type="file" id="inputRestoreBackup" accept=".json" hidden />
+            </label>
+            <button id="btnResetInitial" class="btn btn-danger-outline">🔄 Resetar Dados Iniciais</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Cadastrar Equipes Escala 24h (4x2: Manhã -> Madrugada -> Tarde) -->
+  <div id="modal24h" class="modal-backdrop" style="display:none;">
+    <div class="modal-card modal-wide">
+      <div class="modal-header modal-header-24h">
+        <h3>🔄 Equipes Escala 24h (4x2 — Manhã → Madrugada → Tarde)</h3>
+        <button class="modal-close" data-close="modal24h">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-text mb-12">
+          Informe a <strong>data de início</strong> e o turno em que a equipe começa a trabalhar. O rodízio 4x2 gira automaticamente em ciclos de 18 dias:
+          <strong>4 dias Manhã (06h) → 2 Folgas → 4 dias Madrugada (22h) → 2 Folgas → 4 dias Tarde (14h) → 2 Folgas</strong>.
+        </p>
+
+        <form id="form24h" class="segsex-form">
+          <div class="form-grid-2">
+            <div class="field">
+              <label>Data que começa a trabalhar *</label>
+              <input type="date" id="escala24hDataInicio" required />
+            </div>
+            <div class="field">
+              <label>Turno de início nesta data *</label>
+              <select id="escala24hOffset" required></select>
+            </div>
+            <div class="field">
+              <label>Nome Elet 1 *</label>
+              <input type="text" id="escala24hElet1" list="listColabs1" required placeholder="Digite nome ou matrícula..." />
+            </div>
+            <div class="field">
+              <label>Nome Elet 2 (opcional ou UMPLA)</label>
+              <input type="text" id="escala24hElet2" list="listColabs2" placeholder="Digite nome, matrícula ou UMPLA..." />
+            </div>
+            <div class="field">
+              <label>Auto / Viatura (opcional)</label>
+              <input type="text" id="escala24hAuto" list="listAutos" placeholder="Ex: 0385-6" />
+            </div>
+            <div class="field" style="display:flex;align-items:flex-end;justify-content:flex-end;">
+              <button type="submit" class="btn btn-24h">+ Salvar na Escala 24h</button>
+            </div>
+          </div>
+          <div id="escala24hPreview" class="escala24h-preview"></div>
+        </form>
+
+        <hr class="divider" />
+
+        <div>
+          <h4 class="segsex-sub">🔄 Equipes cadastradas na Escala 24h (<span id="count24h">0</span>)</h4>
+          <div id="list24h" class="escala24h-list"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" data-close="modal24h">Concluir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Cadastrar Equipes Seg a Sex (07:00-16:00 e 14:00-23:00) -->
+  <div id="modalSegSex" class="modal-backdrop" style="display:none;">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3>🗓️ Equipes Segunda a Sexta (07:00–16:00 e 14:00–23:00)</h3>
+        <button class="modal-close" data-close="modalSegSex">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-text mb-12">Adicione os nomes/duplas abaixo. Eles entram automaticamente de <strong>segunda a sexta-feira</strong> no horário escolhido e folgam automaticamente sábado e domingo.</p>
+
+        <form id="formSegSex" class="segsex-form">
+          <div class="form-grid-2">
+            <div class="field">
+              <label>Horário (Segunda a Sexta) *</label>
+              <select id="segSexTipo" required>
+                <option value="SEG_SEX_07">☀️ Seg a Sex — 07:00 às 16:00 (MANHÃ)</option>
+                <option value="SEG_SEX_14">🌇 Seg a Sex — 14:00 às 23:00 (TARDE)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Auto / Viatura (opcional)</label>
+              <input type="text" id="segSexAuto" list="listAutos" placeholder="Ex: 0044-4" />
+            </div>
+            <div class="field">
+              <label>Nome Elet 1 *</label>
+              <input type="text" id="segSexElet1" list="listColabs1" required placeholder="Digite nome ou matrícula..." />
+            </div>
+            <div class="field">
+              <label>Nome Elet 2 (opcional ou UMPLA)</label>
+              <input type="text" id="segSexElet2" list="listColabs2" placeholder="Digite nome, matrícula ou UMPLA..." />
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+            <button type="submit" class="btn btn-segsex">+ Salvar na Escala Seg–Sex</button>
+          </div>
+        </form>
+
+        <hr class="divider" />
+
+        <div class="segsex-lists">
+          <div>
+            <h4 class="segsex-sub">☀️ Seg a Sex — 07:00 às 16:00 (<span id="countSegSex07">0</span>)</h4>
+            <div id="listSegSex07" class="segsex-items"></div>
+          </div>
+          <div>
+            <h4 class="segsex-sub">🌇 Seg a Sex — 14:00 às 23:00 (<span id="countSegSex14">0</span>)</h4>
+            <div id="listSegSex14" class="segsex-items"></div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" data-close="modalSegSex">Concluir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Novo Colaborador -->
+  <div id="modalColab" class="modal-backdrop" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Novo Colaborador</h3>
+        <button class="modal-close" data-close="modalColab">✕</button>
+      </div>
+      <form id="formNewColab" class="modal-body">
+        <div class="field">
+          <label>Matrícula *</label>
+          <input type="text" id="newColabMat" required placeholder="Ex: 4015000" />
+        </div>
+        <div class="field">
+          <label>Nome Completo *</label>
+          <input type="text" id="newColabNome" required placeholder="Ex: JOAO DA SILVA" />
+        </div>
+        <div class="field">
+          <label>Nome Curto na Planilha (opcional)</label>
+          <input type="text" id="newColabApelido" placeholder="Ex: JOAO S." />
+        </div>
+        <div class="field">
+          <label>Regime de Escala</label>
+          <select id="newColabEscalaTipo">
+            <option value="4X2_MT">4x2 Manhã ↔ Tarde (16h — 06h/14h)</option>
+            <option value="4X2_24H">4x2 24h (Manhã → Madrugada → Tarde)</option>
+            <option value="4X2_MTN">4x2 Manhã ↔ Tarde ↔ Noite (3 turnos)</option>
+            <option value="SEG_SEX_07">Seg a Sex (07:00–16:00)</option>
+            <option value="SEG_SEX_14">Seg a Sex (14:00–23:00)</option>
+            <option value="4X2_FIXO">4x2 Turno Fixo</option>
+            <option value="SEMANAL">Dias Fixos da Semana</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalColab">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Cadastrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Nova / Editar Dupla -->
+  <div id="modalDupla" class="modal-backdrop" style="display:none;">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h3 id="modalDuplaTitle">Nova Dupla Padrão</h3>
+        <button class="modal-close" data-close="modalDupla">✕</button>
+      </div>
+      <form id="formDupla" class="modal-body">
+        <input type="hidden" id="duplaId" />
+        <div class="form-grid-2">
+          <div class="field">
+            <label>Guarda / Rodízio</label>
+            <select id="duplaGuarda">
+              <option value="AUTO">Automático (segue escala 4x2 Manhã/Tarde/Noite)</option>
+              <option value="MANHÃ">Fixo: MANHÃ</option>
+              <option value="TARDE">Fixo: TARDE</option>
+              <option value="NOITE">Fixo: NOITE</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Auto / Viatura (preenche Tipo e Tel)</label>
+            <input type="text" id="duplaAuto" list="listAutos" placeholder="Ex: 0385-6" />
+          </div>
+          <div class="field">
+            <label>Nome Elet 1 *</label>
+            <input type="text" id="duplaElet1Nome" list="listColabs1" required placeholder="Digite nome ou matrícula..." />
+            <small id="duplaElet1MatHint" class="field-hint"></small>
+          </div>
+          <div class="field">
+            <label>Nome Elet 2 (ou UMPLA)</label>
+            <input type="text" id="duplaElet2Nome" list="listColabs2" placeholder="Digite nome, matrícula ou UMPLA..." />
+            <small id="duplaElet2MatHint" class="field-hint"></small>
+          </div>
+          <div class="field">
+            <label>Tipo</label>
+            <input type="text" id="duplaTipo" list="listTipos" placeholder="CESTO, S10, RANGER..." />
+          </div>
+          <div class="field">
+            <label>VIATURA OFS</label>
+            <input type="text" id="duplaViaturaOfs" list="listViaturasOfs" placeholder="Ex: OMBLC004" />
+          </div>
+          <div class="field">
+            <label>Telefone</label>
+            <input type="text" id="duplaTelefone" placeholder="Ex: 99139-2991" />
+          </div>
+          <div class="field">
+            <label>KIT MD</label>
+            <input type="text" id="duplaKitMd" placeholder="Opcional" />
+          </div>
+          <div class="field">
+            <label>Login / Refeição MANHÃ</label>
+            <div class="inline-pair">
+              <input type="text" id="duplaLoginM" list="listLogin" placeholder="06:00" />
+              <input type="text" id="duplaRefM" list="listRefeicao" placeholder="12:00" />
+            </div>
+          </div>
+          <div class="field">
+            <label>Login / Refeição TARDE</label>
+            <div class="inline-pair">
+              <input type="text" id="duplaLoginT" list="listLogin" placeholder="14:00" />
+              <input type="text" id="duplaRefT" list="listRefeicao" placeholder="18:30" />
+            </div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Informações de Guarda</label>
+          <input type="text" id="duplaInfo" placeholder="Ex: PEGAR VT E TEL COM LEANDRO" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close="modalDupla">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar Dupla</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Datalists compartilhados -->
+  <datalist id="listColabs1"></datalist>
+  <datalist id="listColabs2"></datalist>
+  <datalist id="listGestorCampo"></datalist>
+  <datalist id="listGestorApoio"></datalist>
+  <datalist id="listAutos"></datalist>
+  <datalist id="listViaturasOfs"></datalist>
+  <datalist id="listTipos"></datalist>
+  <datalist id="listLogin"></datalist>
+  <datalist id="listRefeicao"></datalist>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="js/initialData.js"></script>
+  <script src="js/xlsx.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
