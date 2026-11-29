@@ -1,0 +1,7 @@
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+node_modules/
+backup_controle_turmas_*.json
+controle_turmas_dados.json
