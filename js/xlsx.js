@@ -158,7 +158,7 @@
       'Informações de Guarda',
     ];
 
-    const colWidths = [13, 11, 16, 18, 13, 15, 28, 15, 28, 15, 11, 11, 13, 15, 13, 10, 38];
+    const colWidths = [13, 11, 16, 32, 13, 15, 28, 15, 28, 15, 11, 11, 13, 15, 13, 10, 38];
 
     const stylesXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">

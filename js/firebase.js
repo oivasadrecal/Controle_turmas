@@ -47,6 +47,7 @@
     const clean = cleanForFirestore(dbObj);
     delete clean.escalasDiarias;
     delete clean._needsSaveAfterMigration;
+    delete clean._migratedDayKeys;
     clean.lastClientId = CLIENT_ID;
     return clean;
   }

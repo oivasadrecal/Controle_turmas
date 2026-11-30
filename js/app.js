@@ -267,11 +267,9 @@
     return db.viaturas.find((v) => v.viaturaOfs.toUpperCase() === key) || null;
   }
 
-  function getGestorCampoShift(nome, dateIso) {
-    const map = (db && db.config && db.config.gestoresCampoEscala) || {};
-    const cfg = map[nome];
+  function getGestorCampoShiftFromCfg(cfg, dateIso) {
     if (!cfg || !cfg.definida || !cfg.dataBase) {
-      return { works: false, guarda: null, code: 'P', reason: 'NOVO', short: 'Aguardando 1º dia' };
+      return { works: false, guarda: null, code: 'P', reason: 'NOVO', short: 'Aguardando 1º dia', dayInShift: 0 };
     }
     const diff = diffDaysIso(dateIso, cfg.dataBase);
     const offset = Number(cfg.offset) || 0;
@@ -284,38 +282,97 @@
       code: step.code,
       reason: step.works ? step.guarda : 'FOLGA',
       short: step.short,
+      dayInShift: step.works ? (pos % 6) + 1 : 0,
     };
   }
 
-  function getScheduledGestorCampo(dateIso, guarda) {
+  function getGestorCampoShift(nome, dateIso) {
+    const map = (db && db.config && db.config.gestoresCampoEscala) || {};
+    return getGestorCampoShiftFromCfg(map[nome], dateIso);
+  }
+
+  function getScheduledGestoresCampo(dateIso, guarda) {
     const lista = (db && db.config && db.config.gestoresCampo) || [];
+    const ativos = [];
     for (let i = 0; i < lista.length; i++) {
       const nome = lista[i];
       const sh = getGestorCampoShift(nome, dateIso);
-      if (sh.works && sh.guarda === guarda) return nome;
+      if (sh.works && sh.guarda === guarda) {
+        ativos.push({ nome, dayInShift: sh.dayInShift || 1, short: sh.short });
+      }
     }
-    return '';
+    // Quem está mais avançado na guarda (ex.: 3/4, 4/4) vem primeiro, seguido por quem entrou (1/4, 2/4)
+    ativos.sort((a, b) => b.dayInShift - a.dayInShift);
+    return ativos;
+  }
+
+  function getScheduledGestorCampo(dateIso, guarda) {
+    return getScheduledGestoresCampo(dateIso, guarda)
+      .map((a) => a.nome)
+      .join(' / ');
+  }
+
+  function parseGestorCampoNames(raw) {
+    return String(raw || '')
+      .split(/\s*(?:\/|,|\+|&|\be\b)\s*/i)
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean);
   }
 
   function anchorGestorCampoOnDate(nome, dateIso, guarda, forceReset) {
     const clean = String(nome || '').trim().toUpperCase();
-    if (!clean) return false;
+    if (!clean) return [];
     if (!db.config.gestoresCampoEscala) db.config.gestoresCampoEscala = {};
     const prev = db.config.gestoresCampoEscala[clean];
-    if (prev && prev.definida && !forceReset) return false;
+    const anchored = [];
 
     if (!db.config.gestoresCampo.includes(clean)) {
       db.config.gestoresCampo.push(clean);
     }
 
     const offset = guarda === 'NOITE' ? 6 : guarda === 'TARDE' ? 12 : 0;
-    db.config.gestoresCampoEscala[clean] = {
-      definida: true,
-      ciclo: '4X2_24H',
-      dataBase: dateIso,
-      offset,
-    };
-    return true;
+    if (!prev || !prev.definida || forceReset) {
+      db.config.gestoresCampoEscala[clean] = {
+        definida: true,
+        ciclo: '4X2_24H',
+        dataBase: dateIso,
+        offset,
+      };
+      anchored.push(clean);
+    }
+
+    // Guarda compartilhada fixa: quando FELIPE BARRETO está no 3º dia, DERLINGER LUIZ está no 1º dia (+2 dias)
+    const felipeCfg = db.config.gestoresCampoEscala['FELIPE BARRETO'];
+    const derlCfg = db.config.gestoresCampoEscala['DERLINGER LUIZ'];
+    if (clean === 'FELIPE BARRETO' && felipeCfg && felipeCfg.definida) {
+      if (!db.config.gestoresCampo.includes('DERLINGER LUIZ')) {
+        db.config.gestoresCampo.push('DERLINGER LUIZ');
+      }
+      if (!derlCfg || !derlCfg.definida || forceReset) {
+        db.config.gestoresCampoEscala['DERLINGER LUIZ'] = {
+          definida: true,
+          ciclo: '4X2_24H',
+          dataBase: addDaysIso(felipeCfg.dataBase, 2),
+          offset: Number(felipeCfg.offset) || 0,
+        };
+        anchored.push('DERLINGER LUIZ');
+      }
+    } else if (clean === 'DERLINGER LUIZ' && derlCfg && derlCfg.definida) {
+      if (!db.config.gestoresCampo.includes('FELIPE BARRETO')) {
+        db.config.gestoresCampo.push('FELIPE BARRETO');
+      }
+      if (!felipeCfg || !felipeCfg.definida) {
+        db.config.gestoresCampoEscala['FELIPE BARRETO'] = {
+          definida: true,
+          ciclo: '4X2_24H',
+          dataBase: addDaysIso(derlCfg.dataBase, -2),
+          offset: Number(derlCfg.offset) || 0,
+        };
+        anchored.push('FELIPE BARRETO');
+      }
+    }
+
+    return anchored;
   }
 
   function getDefaultGestores(guarda, dateIso = selectedDate) {
@@ -411,11 +468,21 @@
         'RAMILSON PAREDES',
       ];
     }
+    if (!loaded.config.gestoresCampo.includes('DERLINGER LUIZ')) {
+      loaded.config.gestoresCampo.push('DERLINGER LUIZ');
+    }
+    // Remove accidental combined "A / B" entries from gestoresCampo list
+    loaded.config.gestoresCampo = loaded.config.gestoresCampo.filter((n) => n && !String(n).includes('/'));
+
     if (!loaded.config.gestoresCampoEscala) {
       loaded.config.gestoresCampoEscala = {};
     } else {
       // Migrate legacy MTN offsets (4M -> 4T -> 4N) to 24h (4M -> 4N -> 4T) once
       Object.keys(loaded.config.gestoresCampoEscala).forEach((nome) => {
+        if (nome.includes('/')) {
+          delete loaded.config.gestoresCampoEscala[nome];
+          return;
+        }
         const cfg = loaded.config.gestoresCampoEscala[nome];
         if (!cfg || cfg.ciclo === '4X2_24H') return;
         const off = Number(cfg.offset) || 0;
@@ -522,6 +589,45 @@
       loaded._needsSaveAfterMigration = true;
     }
 
+    // Guarda compartilhada FELIPE BARRETO (3º dia) + DERLINGER LUIZ (1º dia)
+    const felipeCfg = loaded.config.gestoresCampoEscala['FELIPE BARRETO'];
+    if (felipeCfg && felipeCfg.definida && felipeCfg.dataBase) {
+      const derlCfg = loaded.config.gestoresCampoEscala['DERLINGER LUIZ'];
+      if (!derlCfg || !derlCfg.definida || !loaded.migracoes.sync_derlinger_felipe_v1) {
+        const newDerl = {
+          definida: true,
+          ciclo: '4X2_24H',
+          dataBase: addDaysIso(felipeCfg.dataBase, 2),
+          offset: Number(felipeCfg.offset) || 0,
+        };
+        loaded.config.gestoresCampoEscala['DERLINGER LUIZ'] = newDerl;
+
+        // Also update already-saved shared days where only FELIPE BARRETO was filled
+        const migratedDays = [];
+        Object.keys(loaded.escalasDiarias || {}).forEach((dayKey) => {
+          const entry = loaded.escalasDiarias[dayKey];
+          if (!entry || !entry.data || !entry.guarda || !Array.isArray(entry.rows)) return;
+          const shF = getGestorCampoShiftFromCfg(felipeCfg, entry.data);
+          const shD = getGestorCampoShiftFromCfg(newDerl, entry.data);
+          if (shF.works && shD.works && shF.guarda === entry.guarda && shD.guarda === entry.guarda) {
+            let changed = false;
+            entry.rows.forEach((r) => {
+              if (String(r.gestorCampo || '').trim().toUpperCase() === 'FELIPE BARRETO') {
+                r.gestorCampo = 'FELIPE BARRETO / DERLINGER LUIZ';
+                changed = true;
+              }
+            });
+            if (changed) migratedDays.push(dayKey);
+          }
+        });
+        if (migratedDays.length > 0) {
+          loaded._migratedDayKeys = migratedDays;
+        }
+        loaded.migracoes.sync_derlinger_felipe_v1 = true;
+        loaded._needsSaveAfterMigration = true;
+      }
+    }
+
     return loaded;
   }
 
@@ -624,7 +730,9 @@
         if (res.available && res.exists && res.data) {
           db = ensureDbSchema(res.data);
           const needsMigSave = Boolean(db._needsSaveAfterMigration);
+          const migratedDayKeys = Array.isArray(db._migratedDayKeys) ? [...db._migratedDayKeys] : [];
           delete db._needsSaveAfterMigration;
+          delete db._migratedDayKeys;
           localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
           cloudConnected = true;
           setSaveIndicator('saved', 'Nuvem sincronizada ☁️');
@@ -634,6 +742,11 @@
           startCloudRealtimeSync();
           if (needsMigSave) {
             fb.saveState(db).catch((e) => console.error('Erro ao salvar migração na nuvem:', e));
+            migratedDayKeys.forEach((dk) => {
+              if (db.escalasDiarias && db.escalasDiarias[dk]) {
+                fb.saveDay(dk, db.escalasDiarias[dk]).catch((e) => console.error('Erro ao migrar escala na nuvem:', e));
+              }
+            });
           }
           return;
         }
@@ -642,6 +755,7 @@
           // Primeiro acesso com banco vazio no Firebase: envia os dados locais/iniciais para a nuvem
           db = loadLocalDbOrInitial();
           delete db._needsSaveAfterMigration;
+          delete db._migratedDayKeys;
           localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
           await fb.saveState(db);
           await fb.syncAllDays(db.escalasDiarias || {});
@@ -664,12 +778,9 @@
     // Fallback local (offline ou sem SDK Firebase)
     try {
       db = loadLocalDbOrInitial();
-      if (db._needsSaveAfterMigration) {
-        delete db._needsSaveAfterMigration;
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-      } else {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-      }
+      delete db._needsSaveAfterMigration;
+      delete db._migratedDayKeys;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
       setSaveIndicator('saved', 'Salvo no navegador (local)');
       refreshDatalists();
       loadCurrentDay();
@@ -773,16 +884,21 @@
       'DERLINGER LUIZ',
       'RAMILSON PAREDES',
     ];
-    document.getElementById('listGestorCampo').innerHTML = campos
-      .map((nome) => `<option value="${escapeHtml(nome)}"></option>`)
-      .join('');
+    const autoCampo = getScheduledGestorCampo(selectedDate, selectedGuarda);
+    const isSharedCampo = autoCampo.includes(' / ');
+    document.getElementById('listGestorCampo').innerHTML =
+      (isSharedCampo ? `<option value="${escapeHtml(autoCampo)}">Guarda Compartilhada</option>` : '') +
+      campos.map((nome) => `<option value="${escapeHtml(nome)}"></option>`).join('');
 
     const quickCampo = document.getElementById('quickGestorCampo');
     if (quickCampo) {
-      const autoCampo = getScheduledGestorCampo(selectedDate, selectedGuarda);
       const prevC = quickCampo.value;
+      const sharedOpt = isSharedCampo
+        ? `<option value="${escapeHtml(autoCampo)}">${escapeHtml(autoCampo)} ★ (Guarda Compartilhada)</option>`
+        : '';
       quickCampo.innerHTML =
         `<option value="">Selecionar...</option>` +
+        sharedOpt +
         campos
           .map((nome) => {
             const sh = getGestorCampoShift(nome, selectedDate);
@@ -790,7 +906,7 @@
             return `<option value="${escapeHtml(nome)}">${escapeHtml(nome)}${escapeHtml(tag)}</option>`;
           })
           .join('');
-      if (autoCampo && campos.includes(autoCampo)) quickCampo.value = autoCampo;
+      if (autoCampo && (isSharedCampo || campos.includes(autoCampo))) quickCampo.value = autoCampo;
       else if (campos.includes(prevC)) quickCampo.value = prevC;
       else quickCampo.value = '';
     }
@@ -1558,13 +1674,15 @@
 
     // Check Gestor Campo from rows (even if rows only had gestorCampo set)
     currentRows.forEach((row) => {
-      const gc = String(row.gestorCampo || '').trim().toUpperCase();
-      if (gc && !seenGestoresCampo.has(gc)) {
-        seenGestoresCampo.add(gc);
-        if (anchorGestorCampoOnDate(gc, selectedDate, selectedGuarda, forceReset)) {
-          anchoredGestoresCampo.push(gc);
+      parseGestorCampoNames(row.gestorCampo).forEach((gc) => {
+        if (gc && !seenGestoresCampo.has(gc)) {
+          seenGestoresCampo.add(gc);
+          const anchored = anchorGestorCampoOnDate(gc, selectedDate, selectedGuarda, forceReset);
+          anchored.forEach((n) => {
+            if (!anchoredGestoresCampo.includes(n)) anchoredGestoresCampo.push(n);
+          });
         }
-      }
+      });
     });
 
     filledRows.forEach((row) => {
