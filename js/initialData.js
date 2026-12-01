@@ -72,7 +72,13 @@ window.TURMAS_INITIAL_DB = {
       "LARISSA",
       "LUIZ",
       "PITER",
-      "JEAN"
+      "JEAN",
+      "FELIPE HENRIQUE",
+      "SERGIO ABREU",
+      "FLAVIO MACHADO",
+      "MATEUS BARBOSA",
+      "DIEGO CASTRO",
+      "ALEXANDRO"
     ],
     "gestoresCampo": [
       "PAULO BENTO",

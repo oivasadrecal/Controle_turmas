@@ -491,8 +491,28 @@
         cfg.ciclo = '4X2_24H';
       });
     }
+    const DEFAULT_GESTORES_APOIO = [
+      'LARISSA',
+      'LUIZ',
+      'PITER',
+      'JEAN',
+      'FELIPE HENRIQUE',
+      'SERGIO ABREU',
+      'FLAVIO MACHADO',
+      'MATEUS BARBOSA',
+      'DIEGO CASTRO',
+      'ALEXANDRO',
+    ];
     if (!Array.isArray(loaded.config.gestoresApoio) || loaded.config.gestoresApoio.length === 0) {
-      loaded.config.gestoresApoio = ['LARISSA', 'LUIZ', 'PITER', 'JEAN'];
+      loaded.config.gestoresApoio = [...DEFAULT_GESTORES_APOIO];
+      loaded._needsSaveAfterMigration = true;
+    } else {
+      DEFAULT_GESTORES_APOIO.forEach((nome) => {
+        if (!loaded.config.gestoresApoio.includes(nome)) {
+          loaded.config.gestoresApoio.push(nome);
+          loaded._needsSaveAfterMigration = true;
+        }
+      });
     }
     if (!loaded.config.horariosPadraoPorGuarda) {
       loaded.config.horariosPadraoPorGuarda = {
@@ -911,7 +931,18 @@
       else quickCampo.value = '';
     }
 
-    const apoios = (db.config && db.config.gestoresApoio) || ['LARISSA', 'LUIZ', 'PITER', 'JEAN'];
+    const apoios = (db.config && db.config.gestoresApoio) || [
+      'LARISSA',
+      'LUIZ',
+      'PITER',
+      'JEAN',
+      'FELIPE HENRIQUE',
+      'SERGIO ABREU',
+      'FLAVIO MACHADO',
+      'MATEUS BARBOSA',
+      'DIEGO CASTRO',
+      'ALEXANDRO',
+    ];
     document.getElementById('listGestorApoio').innerHTML = apoios
       .map((nome) => `<option value="${escapeHtml(nome)}"></option>`)
       .join('');
