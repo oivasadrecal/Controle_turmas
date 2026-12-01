@@ -491,11 +491,7 @@
         cfg.ciclo = '4X2_24H';
       });
     }
-    const DEFAULT_GESTORES_APOIO = [
-      'LARISSA',
-      'LUIZ',
-      'PITER',
-      'JEAN',
+    const DEFAULT_GESTORES_TOR = [
       'FELIPE HENRIQUE',
       'SERGIO ABREU',
       'FLAVIO MACHADO',
@@ -503,16 +499,26 @@
       'DIEGO CASTRO',
       'ALEXANDRO',
     ];
-    if (!Array.isArray(loaded.config.gestoresApoio) || loaded.config.gestoresApoio.length === 0) {
-      loaded.config.gestoresApoio = [...DEFAULT_GESTORES_APOIO];
+    if (!Array.isArray(loaded.config.gestoresTor) || loaded.config.gestoresTor.length === 0) {
+      loaded.config.gestoresTor = [...DEFAULT_GESTORES_TOR];
       loaded._needsSaveAfterMigration = true;
     } else {
-      DEFAULT_GESTORES_APOIO.forEach((nome) => {
-        if (!loaded.config.gestoresApoio.includes(nome)) {
-          loaded.config.gestoresApoio.push(nome);
+      DEFAULT_GESTORES_TOR.forEach((nome) => {
+        if (!loaded.config.gestoresTor.includes(nome)) {
+          loaded.config.gestoresTor.push(nome);
           loaded._needsSaveAfterMigration = true;
         }
       });
+    }
+
+    if (!Array.isArray(loaded.config.gestoresApoio) || loaded.config.gestoresApoio.length === 0) {
+      loaded.config.gestoresApoio = ['LARISSA', 'LUIZ', 'PITER', 'JEAN'];
+    } else {
+      const cleanedApoio = loaded.config.gestoresApoio.filter((n) => !DEFAULT_GESTORES_TOR.includes(n));
+      if (cleanedApoio.length !== loaded.config.gestoresApoio.length) {
+        loaded.config.gestoresApoio = cleanedApoio.length ? cleanedApoio : ['LARISSA', 'LUIZ', 'PITER', 'JEAN'];
+        loaded._needsSaveAfterMigration = true;
+      }
     }
     if (!loaded.config.horariosPadraoPorGuarda) {
       loaded.config.horariosPadraoPorGuarda = {
@@ -931,11 +937,7 @@
       else quickCampo.value = '';
     }
 
-    const apoios = (db.config && db.config.gestoresApoio) || [
-      'LARISSA',
-      'LUIZ',
-      'PITER',
-      'JEAN',
+    const tors = (db.config && db.config.gestoresTor) || [
       'FELIPE HENRIQUE',
       'SERGIO ABREU',
       'FLAVIO MACHADO',
@@ -943,6 +945,20 @@
       'DIEGO CASTRO',
       'ALEXANDRO',
     ];
+    const listTor = document.getElementById('listGestorTor');
+    if (listTor) {
+      listTor.innerHTML = tors.map((nome) => `<option value="${escapeHtml(nome)}"></option>`).join('');
+    }
+    const quickTor = document.getElementById('quickGestorTor');
+    if (quickTor) {
+      const prevT = quickTor.value;
+      quickTor.innerHTML =
+        `<option value="">Selecionar...</option>` +
+        tors.map((nome) => `<option value="${escapeHtml(nome)}">${escapeHtml(nome)}</option>`).join('');
+      if (tors.includes(prevT)) quickTor.value = prevT;
+    }
+
+    const apoios = (db.config && db.config.gestoresApoio) || ['LARISSA', 'LUIZ', 'PITER', 'JEAN'];
     document.getElementById('listGestorApoio').innerHTML = apoios
       .map((nome) => `<option value="${escapeHtml(nome)}"></option>`)
       .join('');
@@ -1200,7 +1216,7 @@
           <td class="cell-idx">${idx + 1}</td>
           <td class="cell-static">${escapeHtml(formatDateBr(row.data || selectedDate))}</td>
           <td class="cell-static">${escapeHtml(row.guarda || selectedGuarda)}</td>
-          <td><input class="cell-input cell-center" data-field="gestorTor" value="${escapeHtml(row.gestorTor)}" /></td>
+          <td><input class="cell-input cell-center" data-field="gestorTor" list="listGestorTor" value="${escapeHtml(row.gestorTor)}" placeholder="TOR..." /></td>
           <td><input class="cell-input cell-center" data-field="gestorCampo" list="listGestorCampo" value="${escapeHtml(row.gestorCampo)}" placeholder="Campo..." /></td>
           <td><input class="cell-input cell-center" data-field="gestorApoio" list="listGestorApoio" value="${escapeHtml(row.gestorApoio)}" placeholder="Apoio..." /></td>
           <td><input class="cell-input cell-mat" data-field="matriculaElet1" value="${escapeHtml(row.matriculaElet1)}" /></td>
@@ -2225,7 +2241,7 @@
         <div class="gestor-fields">
           <div class="field">
             <label>Gestor TOR</label>
-            <input type="text" data-gfield="gestorTor" value="${escapeHtml(g.gestorTor || '')}" />
+            <input type="text" data-gfield="gestorTor" list="listGestorTor" value="${escapeHtml(g.gestorTor || '')}" placeholder="Selecionar gestor TOR..." />
           </div>
           <div class="field">
             <label>Gestor Campo</label>
@@ -2827,6 +2843,19 @@
             showToast(`${displayColabName(c)} removido da escala Seg–Sex.`);
           }
         }
+      });
+    }
+    const quickTorEl = document.getElementById('quickGestorTor');
+    if (quickTorEl) {
+      quickTorEl.addEventListener('change', (e) => {
+        const chosen = e.target.value;
+        if (!chosen) return;
+        currentRows.forEach((r) => {
+          r.gestorTor = chosen;
+        });
+        markDirty();
+        renderApresentacaoTable();
+        showToast(`Gestor TOR definido como ${chosen} em todas as linhas.`);
       });
     }
     document.getElementById('quickGestorCampo').addEventListener('change', (e) => {

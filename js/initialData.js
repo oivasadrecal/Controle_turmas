@@ -72,7 +72,9 @@ window.TURMAS_INITIAL_DB = {
       "LARISSA",
       "LUIZ",
       "PITER",
-      "JEAN",
+      "JEAN"
+    ],
+    "gestoresTor": [
       "FELIPE HENRIQUE",
       "SERGIO ABREU",
       "FLAVIO MACHADO",
