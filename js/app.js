@@ -1012,6 +1012,44 @@
     return { colabsCount, duplasCount };
   }
 
+  function getMissingScheduledDuplaRows(dateIso, guarda, rows) {
+    const used = new Set();
+    (rows || []).forEach((r) => {
+      if (r.matriculaElet1) used.add(r.matriculaElet1);
+      if (r.matriculaElet2 && r.matriculaElet2 !== 'UMPLA') used.add(r.matriculaElet2);
+    });
+    return buildScheduledDuplaRows(dateIso, guarda).filter((gen) => {
+      const m1 = gen.matriculaElet1;
+      const m2 = gen.matriculaElet2 && gen.matriculaElet2 !== 'UMPLA' ? gen.matriculaElet2 : '';
+      return (!m1 || !used.has(m1)) && (!m2 || !used.has(m2));
+    });
+  }
+
+  function insertRowsIntoCurrentSheet(newRows) {
+    if (!Array.isArray(newRows) || newRows.length === 0) return 0;
+    const firstFilled = currentRows.find(isRowFilled);
+    const gTor = (firstFilled && firstFilled.gestorTor) || '';
+    const gCampo = (firstFilled && firstFilled.gestorCampo) || '';
+    const gApoio = (firstFilled && firstFilled.gestorApoio) || '';
+    let added = 0;
+
+    newRows.forEach((nr) => {
+      const merged = {
+        ...nr,
+        data: selectedDate,
+        guarda: selectedGuarda,
+        gestorTor: gTor || nr.gestorTor,
+        gestorCampo: gCampo || nr.gestorCampo,
+        gestorApoio: gApoio || nr.gestorApoio,
+      };
+      const emptyIdx = currentRows.findIndex((r) => !isRowFilled(r));
+      if (emptyIdx >= 0) currentRows[emptyIdx] = merged;
+      else currentRows.push(merged);
+      added += 1;
+    });
+    return added;
+  }
+
   function updateGuardaCountsAndBanner() {
     const counts = {};
     GUARDAS.forEach((g) => {
@@ -1045,6 +1083,24 @@
         return;
       }
     }
+
+    const dayKey = getDayKey(selectedDate, selectedGuarda);
+    if (db.escalasDiarias && db.escalasDiarias[dayKey]) {
+      const missing = getMissingScheduledDuplaRows(selectedDate, selectedGuarda, currentRows);
+      if (missing.length > 0) {
+        const nomes = missing
+          .map((m) => `${m.nomeElet1}${m.nomeElet2 ? ` + ${m.nomeElet2}` : m.matriculaElet2 === 'UMPLA' ? ' (UMPLA)' : ''}`)
+          .join('; ');
+        banner.style.display = 'flex';
+        banner.innerHTML = `
+          <div>ℹ️ Esta escala de <strong>${formatDateBr(selectedDate)} (${selectedGuarda})</strong> já estava salva antes — há <strong>${missing.length}</strong> equipe(s) escalada(s) fora da tabela: <strong>${escapeHtml(nomes)}</strong>.</div>
+          <div class="info-banner-actions">
+            <button type="button" class="btn btn-auto-sm" data-include-missing="1">+ Incluir na Tabela</button>
+          </div>`;
+        return;
+      }
+    }
+
     banner.style.display = 'none';
   }
 
@@ -2622,16 +2678,33 @@
         document.getElementById('escala24hElet2').value = '';
         document.getElementById('escala24hAuto').value = '';
 
-        schedulePersist();
-        refreshDatalists();
-        render24hModalList();
+        const curDayKey = getDayKey(selectedDate, selectedGuarda);
+        const curDaySaved = Boolean(db.escalasDiarias && db.escalasDiarias[curDayKey]);
+        let syncedSavedDay = false;
         if (!isDirty) {
           loadCurrentDay();
-        } else {
-          updateGuardaCountsAndBanner();
-          renderApresentacaoTable();
-          renderAvailableChips();
         }
+        if (curDaySaved) {
+          const matchingNew = getMissingScheduledDuplaRows(selectedDate, selectedGuarda, currentRows).filter(
+            (r) => r.matriculaElet1 === col1.matricula || (col2 && r.matriculaElet2 === col2.matricula)
+          );
+          if (matchingNew.length > 0 && insertRowsIntoCurrentSheet(matchingNew) > 0) {
+            db.escalasDiarias[curDayKey].rows = currentRows.map((r) => ({ ...r, data: selectedDate, guarda: selectedGuarda }));
+            db.escalasDiarias[curDayKey].salvoEm = new Date().toISOString();
+            syncedSavedDay = true;
+          }
+        }
+
+        if (syncedSavedDay) {
+          persistDb(true, { dayKey: curDayKey });
+        } else {
+          schedulePersist();
+        }
+        refreshDatalists();
+        render24hModalList();
+        updateGuardaCountsAndBanner();
+        renderApresentacaoTable();
+        renderAvailableChips();
         renderColaboradoresTable();
         renderDuplasTable();
         const stepLbl = CYCLE_4X2_24H[offset % CYCLE_4X2_24H.length].short;
@@ -2808,10 +2881,33 @@
         document.getElementById('segSexElet2').value = '';
         document.getElementById('segSexAuto').value = '';
 
-        schedulePersist();
+        const curDayKey = getDayKey(selectedDate, selectedGuarda);
+        const curDaySaved = Boolean(db.escalasDiarias && db.escalasDiarias[curDayKey]);
+        let syncedSavedDay = false;
+        if (!isDirty) {
+          loadCurrentDay();
+        }
+        if (curDaySaved) {
+          const matchingNew = getMissingScheduledDuplaRows(selectedDate, selectedGuarda, currentRows).filter(
+            (r) => r.matriculaElet1 === col1.matricula || (col2 && r.matriculaElet2 === col2.matricula)
+          );
+          if (matchingNew.length > 0 && insertRowsIntoCurrentSheet(matchingNew) > 0) {
+            db.escalasDiarias[curDayKey].rows = currentRows.map((r) => ({ ...r, data: selectedDate, guarda: selectedGuarda }));
+            db.escalasDiarias[curDayKey].salvoEm = new Date().toISOString();
+            syncedSavedDay = true;
+          }
+        }
+
+        if (syncedSavedDay) {
+          persistDb(true, { dayKey: curDayKey });
+        } else {
+          schedulePersist();
+        }
         refreshDatalists();
         renderSegSexModalLists();
-        loadCurrentDay();
+        updateGuardaCountsAndBanner();
+        renderApresentacaoTable();
+        renderAvailableChips();
         renderColaboradoresTable();
         renderDuplasTable();
         showToast(`${displayColabName(col1)}${nome2 ? ` + ${nome2}` : ''} cadastrado(s) em Seg a Sex (${is14 ? '14:00–23:00' : '07:00–16:00'})!`);
@@ -3089,6 +3185,19 @@
     document.getElementById('btnNewDupla').addEventListener('click', () => openDuplaModal(null));
 
     document.getElementById('shiftInfoBanner').addEventListener('click', (e) => {
+      const btnInclude = e.target.closest('[data-include-missing]');
+      if (btnInclude) {
+        const missing = getMissingScheduledDuplaRows(selectedDate, selectedGuarda, currentRows);
+        const added = insertRowsIntoCurrentSheet(missing);
+        if (added > 0) {
+          markDirty();
+          updateGuardaCountsAndBanner();
+          renderApresentacaoTable();
+          renderAvailableChips();
+          showToast(`${added} equipe(s) incluída(s) na tabela! Clique em "Salvar Escala" para confirmar.`);
+        }
+        return;
+      }
       const btnGuarda = e.target.closest('[data-jump-guarda]');
       if (btnGuarda) {
         selectedGuarda = btnGuarda.dataset.jumpGuarda;
