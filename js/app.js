@@ -2644,7 +2644,8 @@
       modal24h.addEventListener('click', (e) => {
         const btnEditDup = e.target.closest('[data-edit-24h-dupla]');
         if (btnEditDup) {
-          const d = db.duplasPadrao.find((x) => x.id === btnEditDup.dataset.edit24hDupla);
+          const dupId = btnEditDup.getAttribute('data-edit-24h-dupla');
+          const d = db.duplasPadrao.find((x) => x.id === dupId);
           if (d) {
             const c1 = db.colaboradores.find((c) => c.matricula === d.matriculaElet1);
             const c2 = d.matriculaElet2 && d.matriculaElet2 !== 'UMPLA'
@@ -2660,14 +2661,18 @@
               d.matriculaElet2 === 'UMPLA' ? 'UMPLA' : c2 ? `${displayColabName(c2)} (${c2.matricula})` : d.nomeElet2 || '';
             document.getElementById('escala24hAuto').value = d.auto || '';
             render24hPreview();
+            const bodyEl = modal24h.querySelector('.modal-body');
+            if (bodyEl) bodyEl.scrollTop = 0;
             document.getElementById('escala24hDataInicio').focus();
+            showToast('Equipe carregada acima — altere a data ou turno e clique em "+ Salvar na Escala 24h".');
           }
           return;
         }
 
         const btnEditMat = e.target.closest('[data-edit-24h-mat]');
         if (btnEditMat) {
-          const c = db.colaboradores.find((x) => x.matricula === btnEditMat.dataset.edit24hMat);
+          const mat = btnEditMat.getAttribute('data-edit-24h-mat');
+          const c = db.colaboradores.find((x) => x.matricula === mat);
           if (c) {
             const base = (c.escala && c.escala.dataBase) || selectedDate;
             const off = (c.escala && Number(c.escala.offset)) || 0;
@@ -2677,14 +2682,18 @@
             document.getElementById('escala24hElet2').value = '';
             document.getElementById('escala24hAuto').value = '';
             render24hPreview();
+            const bodyEl = modal24h.querySelector('.modal-body');
+            if (bodyEl) bodyEl.scrollTop = 0;
             document.getElementById('escala24hDataInicio').focus();
+            showToast('Colaborador carregado acima — altere a data ou turno e clique em "+ Salvar na Escala 24h".');
           }
           return;
         }
 
         const btnRemDup = e.target.closest('[data-remove-24h-dupla]');
         if (btnRemDup) {
-          const idx = db.duplasPadrao.findIndex((d) => d.id === btnRemDup.dataset.remove24hDupla);
+          const dupId = btnRemDup.getAttribute('data-remove-24h-dupla');
+          const idx = db.duplasPadrao.findIndex((d) => d.id === dupId);
           if (idx >= 0) {
             const d = db.duplasPadrao[idx];
             [d.matriculaElet1, d.matriculaElet2].forEach((m) => {
@@ -2709,7 +2718,8 @@
 
         const btnRemMat = e.target.closest('[data-remove-24h-mat]');
         if (btnRemMat) {
-          const c = db.colaboradores.find((x) => x.matricula === btnRemMat.dataset.remove24hMat);
+          const mat = btnRemMat.getAttribute('data-remove-24h-mat');
+          const c = db.colaboradores.find((x) => x.matricula === mat);
           if (c) {
             c.escalaDefinida = false;
             schedulePersist();
