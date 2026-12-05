@@ -2862,9 +2862,8 @@
     if (btnSave) btnSave.textContent = '💾 Atualizar Revezamento';
     if (btnCancel) btnCancel.style.display = 'inline-flex';
     renderRevezamentoPreview();
-    const modal = document.getElementById('modalRevezamento');
-    const bodyEl = modal && modal.querySelector('.modal-body');
-    if (bodyEl) bodyEl.scrollTop = 0;
+    const formEl = document.getElementById('formRevezamento');
+    if (formEl) formEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
 
   function toggleRevezamentoById(revId) {
