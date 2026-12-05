@@ -44,6 +44,7 @@ window.TURMAS_INITIAL_DB = {
       "14:00",
       "15:00",
       "22:00",
+      "22:30",
       "23:00"
     ],
     "horariosRefeicao": [

@@ -179,12 +179,15 @@
       const diff = diffDaysIso(dateIso, base);
       const pos = (((diff + offset) % cycle.length) + cycle.length) % cycle.length;
       const step = cycle[pos];
+      const loginPadrao = esc.loginPadrao || '';
       return {
         works: step.works,
         guarda: step.guarda,
         code: step.code,
+        loginPadrao,
+        dayInShift: step.works ? (pos % 6) + 1 : 0,
         reason: step.works ? step.guarda : 'FOLGA',
-        short: step.short,
+        short: step.works && loginPadrao ? `${step.short} (${loginPadrao})` : step.short,
       };
     }
 
@@ -527,12 +530,25 @@
         'NOITE': { login: '22:00', refeicao: '02:00', faixa: '22:00 às 07:00' },
       };
     }
+    if (Array.isArray(loaded.config.horariosLogin) && !loaded.config.horariosLogin.includes('22:30')) {
+      const idx22 = loaded.config.horariosLogin.indexOf('22:00');
+      if (idx22 >= 0) loaded.config.horariosLogin.splice(idx22 + 1, 0, '22:30');
+      else loaded.config.horariosLogin.push('22:30');
+      loaded._needsSaveAfterMigration = true;
+    }
     if (!Array.isArray(loaded.duplasPadrao)) loaded.duplasPadrao = [];
     // Deduplicate duplasPadrao keeping the latest entry for each collaborator
     const seenMat = new Set();
     const cleanedDuplas = [];
     for (let i = loaded.duplasPadrao.length - 1; i >= 0; i--) {
       const d = { ...loaded.duplasPadrao[i] };
+      if (Array.isArray(d.membros) && d.membros.length >= 3) {
+        d.membros.forEach((m) => {
+          if (m) seenMat.add(m);
+        });
+        cleanedDuplas.unshift(d);
+        continue;
+      }
       if (d.matriculaElet1 && seenMat.has(d.matriculaElet1)) {
         d.matriculaElet1 = '';
         d.nomeElet1 = '';
@@ -652,6 +668,72 @@
         loaded.migracoes.sync_derlinger_felipe_v1 = true;
         loaded._needsSaveAfterMigration = true;
       }
+    }
+
+    // Revezamento 4x2 Madrugada (22:30–07:30): Igor Martins (1º dia 30/11), Francisco (3º dia 30/11), João Carlos (1ª folga 30/11)
+    if (!loaded.migracoes.add_trio_madrugada_2230_v1) {
+      const trioSpecs = [
+        { matricula: '4008256', nome: 'IGOR MARTINS RIBEIRO', offset: 0 },
+        { matricula: '4008929', nome: 'FRANCISCO DE ASSIS MARCELINO FERREIRA JUNIOR', offset: 2 },
+        { matricula: '4012593', nome: 'JOAO CARLOS DE LIMA', offset: 4 },
+      ];
+      trioSpecs.forEach((sp) => {
+        let col = loaded.colaboradores.find((c) => c.matricula === sp.matricula);
+        if (!col) {
+          col = {
+            matricula: sp.matricula,
+            nome: sp.nome,
+            apelido: '',
+            guarda: 'NOITE',
+            ativo: true,
+            status: 'ATIVO',
+            feriasInicio: '',
+            feriasFim: '',
+            escala: {},
+          };
+          loaded.colaboradores.push(col);
+        }
+        col.guarda = 'NOITE';
+        col.escalaDefinida = true;
+        col.escala = {
+          ...(col.escala || {}),
+          tipo: '4X2_FIXO',
+          dataBase: '2026-11-30',
+          offset: sp.offset,
+          loginPadrao: '22:30',
+          diasSemana: [1, 2, 3, 4, 5],
+          diasTrabalho: 4,
+          diasFolga: 2,
+        };
+      });
+
+      const trioId = 'trio-madrugada-2230-igor-francisco-joao';
+      const trioMats = new Set(trioSpecs.map((s) => s.matricula));
+      // Remove any old solo/partial dupla containing these 3 before inserting the trio
+      loaded.duplasPadrao = loaded.duplasPadrao.filter(
+        (d) => d.id !== trioId && !trioMats.has(d.matriculaElet1) && !trioMats.has(d.matriculaElet2)
+      );
+      loaded.duplasPadrao.push({
+        id: trioId,
+        tipoEquipe: 'REVEZAMENTO',
+        guarda: 'NOITE',
+        membros: ['4008256', '4008929', '4012593'],
+        matriculaElet1: '4008929',
+        nomeElet1: 'FRANCISCO DE ASSIS MARCELINO FERREIRA JUNIOR',
+        matriculaElet2: '4008256',
+        nomeElet2: 'IGOR MARTINS RIBEIRO',
+        telefone: '',
+        auto: '',
+        tipo: '',
+        viaturaOfs: '',
+        kitMd: '',
+        infoGuarda: 'REVEZAMENTO 4x2 MADRUGADA (22:30–07:30)',
+        horariosPorGuarda: {
+          'NOITE': { login: '22:30', refeicao: '02:30' },
+        },
+      });
+      loaded.migracoes.add_trio_madrugada_2230_v1 = true;
+      loaded._needsSaveAfterMigration = true;
     }
 
     return loaded;
@@ -1002,6 +1084,12 @@
     const colabsCount = db.colaboradores.filter((c) => worksInGuarda(c, selectedDate, guarda)).length;
     const duplasCount = db.duplasPadrao.filter((d) => {
       if (d.guarda !== 'AUTO' && d.guarda !== guarda) return false;
+      if (Array.isArray(d.membros) && d.membros.length >= 3) {
+        return d.membros.some((m) => {
+          const c = db.colaboradores.find((x) => x.matricula === m);
+          return c ? worksInGuarda(c, selectedDate, guarda) : false;
+        });
+      }
       const c1 = d.matriculaElet1 ? db.colaboradores.find((c) => c.matricula === d.matriculaElet1) : null;
       const isUmpla = d.matriculaElet2 === 'UMPLA';
       const c2 = !isUmpla && d.matriculaElet2 ? db.colaboradores.find((c) => c.matricula === d.matriculaElet2) : null;
@@ -1218,12 +1306,16 @@
   function isSavedAsDupla(row) {
     if (!row.matriculaElet1) return false;
     const mat2 = row.matriculaElet2 || '';
-    return db.duplasPadrao.some(
-      (d) =>
-        (d.guarda === 'AUTO' || d.guarda === (row.guarda || selectedGuarda)) &&
-        d.matriculaElet1 === row.matriculaElet1 &&
-        (d.matriculaElet2 || '') === mat2
-    );
+    const g = row.guarda || selectedGuarda;
+    return db.duplasPadrao.some((d) => {
+      if (d.guarda !== 'AUTO' && d.guarda !== g) return false;
+      if (Array.isArray(d.membros) && d.membros.length >= 3) {
+        const has1 = d.membros.includes(row.matriculaElet1);
+        const has2 = !mat2 || mat2 === 'UMPLA' || d.membros.includes(mat2);
+        return has1 && has2;
+      }
+      return d.matriculaElet1 === row.matriculaElet1 && (d.matriculaElet2 || '') === mat2;
+    });
   }
 
   function renderShiftWarningTag(colab) {
@@ -1498,6 +1590,36 @@
     const mat1 = row.matriculaElet1;
     const mat2 = row.matriculaElet2 || '';
 
+    // If this row belongs to a 3+ person rotation team (REVEZAMENTO), update its vehicle/hours in place
+    const revIdx = db.duplasPadrao.findIndex(
+      (d) =>
+        Array.isArray(d.membros) &&
+        d.membros.length >= 3 &&
+        d.membros.includes(mat1) &&
+        (!mat2 || mat2 === 'UMPLA' || d.membros.includes(mat2))
+    );
+    if (revIdx >= 0) {
+      const prevRev = db.duplasPadrao[revIdx];
+      const hMap = { ...(prevRev.horariosPorGuarda || {}) };
+      if (row.horarioLogin || row.horarioRefeicao) {
+        hMap[guardaRow] = {
+          login: row.horarioLogin || (hMap[guardaRow] && hMap[guardaRow].login) || '',
+          refeicao: row.horarioRefeicao || (hMap[guardaRow] && hMap[guardaRow].refeicao) || '',
+        };
+      }
+      db.duplasPadrao[revIdx] = {
+        ...prevRev,
+        telefone: row.telefone || prevRev.telefone || '',
+        auto: row.auto || prevRev.auto || '',
+        tipo: row.tipo || prevRev.tipo || '',
+        viaturaOfs: row.viaturaOfs || prevRev.viaturaOfs || '',
+        kitMd: row.kitMd || prevRev.kitMd || '',
+        infoGuarda: row.infoGuarda || prevRev.infoGuarda || '',
+        horariosPorGuarda: hMap,
+      };
+      return true;
+    }
+
     const existingIdx = db.duplasPadrao.findIndex(
       (d) =>
         (d.matriculaElet1 === mat1 && (d.matriculaElet2 || '') === mat2) ||
@@ -1572,6 +1694,49 @@
     const usedMats = new Set();
 
     duplasElegiveis.forEach((d) => {
+      // Equipe em revezamento (3+ colaboradores onde 2 trabalham por vez)
+      if (Array.isArray(d.membros) && d.membros.length >= 3) {
+        const ativos = d.membros
+          .filter((m) => m && !usedMats.has(m))
+          .map((m) => {
+            const col = db.colaboradores.find((c) => c.matricula === m);
+            const sh = col ? getColaboradorShift(col, dateIso) : { works: false, guarda: null, dayInShift: 0 };
+            return { col, sh };
+          })
+          .filter((x) => x.col && x.sh.works && x.sh.guarda === guarda);
+
+        if (ativos.length === 0) return;
+        // Quem está mais avançado na sequência (3/4, 4/4) entra como Elet 1; quem acabou de entrar (1/4, 2/4) como Elet 2
+        ativos.sort((a, b) => (b.sh.dayInShift || 0) - (a.sh.dayInShift || 0));
+        const c1 = ativos[0].col;
+        const c2 = ativos[1] ? ativos[1].col : null;
+        usedMats.add(c1.matricula);
+        if (c2) usedMats.add(c2.matricula);
+        const fallbackLogin = ativos[0].sh.loginPadrao || (ativos[1] && ativos[1].sh.loginPadrao) || '';
+        const h = getDuplaHorarios(d, guarda, fallbackLogin);
+        generated.push({
+          id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          data: dateIso,
+          guarda,
+          gestorTor: g.gestorTor,
+          gestorCampo: g.gestorCampo,
+          gestorApoio: g.gestorApoio,
+          matriculaElet1: c1.matricula,
+          nomeElet1: displayColabName(c1),
+          matriculaElet2: c2 ? c2.matricula : '',
+          nomeElet2: c2 ? displayColabName(c2) : '',
+          telefone: d.telefone || '',
+          auto: d.auto || '',
+          tipo: d.tipo || '',
+          horarioLogin: h.login,
+          viaturaOfs: d.viaturaOfs || '',
+          horarioRefeicao: h.refeicao,
+          kitMd: d.kitMd || '',
+          infoGuarda: d.infoGuarda || '',
+        });
+        return;
+      }
+
       const col1 = d.matriculaElet1 && !usedMats.has(d.matriculaElet1)
         ? db.colaboradores.find((c) => c.matricula === d.matriculaElet1)
         : null;
@@ -2135,6 +2300,41 @@
 
     tbody.innerHTML = db.duplasPadrao
       .map((d) => {
+        if (Array.isArray(d.membros) && d.membros.length >= 3) {
+          const detalhes = d.membros.map((m) => {
+            const c = db.colaboradores.find((x) => x.matricula === m);
+            const sh = c ? getColaboradorShift(c, selectedDate) : { works: false, guarda: null, short: '—', dayInShift: 0 };
+            return { mat: m, col: c, sh };
+          });
+          const trabalhando = detalhes
+            .filter((x) => x.col && x.sh.works && (d.guarda === 'AUTO' || x.sh.guarda === d.guarda))
+            .sort((a, b) => (b.sh.dayInShift || 0) - (a.sh.dayInShift || 0));
+          const folgando = detalhes.filter((x) => !trabalhando.includes(x));
+          const t1 = trabalhando[0];
+          const t2 = trabalhando[1];
+          const hn = getDuplaHorarios(d, d.guarda === 'AUTO' ? 'NOITE' : d.guarda);
+          const folgaLbl = folgando
+            .map((x) => `${x.col ? displayColabName(x.col) : x.mat} (${x.sh.short})`)
+            .join(', ');
+          return `
+          <tr data-dupla-id="${escapeHtml(d.id)}">
+            <td><strong>🔄 Revezamento (${d.membros.length}x)</strong><br/><small>${escapeHtml(d.guarda)}</small></td>
+            <td>${t1 ? `<code>${escapeHtml(t1.mat)}</code> — ${escapeHtml(displayColabName(t1.col))} <small>(${escapeHtml(t1.sh.short)})</small>` : '<span class="muted-text">—</span>'}</td>
+            <td>${t2 ? `<code>${escapeHtml(t2.mat)}</code> — ${escapeHtml(displayColabName(t2.col))} <small>(${escapeHtml(t2.sh.short)})</small>` : '<span class="muted-text">—</span>'}${folgaLbl ? `<div class="muted-text" style="font-size:11px;margin-top:2px;">Folga hoje: ${escapeHtml(folgaLbl)}</div>` : ''}</td>
+            <td>
+              <strong>${escapeHtml(d.auto || '—')}</strong> / ${escapeHtml(d.tipo || '—')} /
+              <span style="${String(d.viaturaOfs || '').startsWith('OMBLC') ? 'background:#fff200;padding:1px 5px;font-weight:700;' : ''}">${escapeHtml(d.viaturaOfs || '—')}</span>
+            </td>
+            <td>${escapeHtml(d.telefone || '—')}</td>
+            <td><small>N: ${escapeHtml(hn.login)} / ${escapeHtml(hn.refeicao)}</small></td>
+            <td>${escapeHtml(d.infoGuarda || '—')}</td>
+            <td><span class="status-badge shift-n">NOITE ${escapeHtml(hn.login)}</span></td>
+            <td>
+              <button class="icon-btn del" data-dupla-action="delete" title="Excluir revezamento">✕</button>
+            </td>
+          </tr>`;
+        }
+
         const c1 = db.colaboradores.find((c) => c.matricula === d.matriculaElet1);
         const isUmpla = d.matriculaElet2 === 'UMPLA';
         const c2 = !isUmpla && d.matriculaElet2 ? db.colaboradores.find((c) => c.matricula === d.matriculaElet2) : null;
