@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Controle de Apresentação das Turmas</title>
-  <link rel="stylesheet" href="styles.css?v=20261205b" />
+  <link rel="stylesheet" href="styles.css?v=20261205c" />
 </head>
 <body>
   <header class="topbar">
@@ -108,6 +108,7 @@
           <button id="btnModalRevezamento" class="btn btn-revezamento" title="Cadastrar, editar ou remover revezamento 3x (4x2 com 3 colaboradores)">🔁 Revezamento 3x</button>
           <button id="btnModalSegSex" class="btn btn-segsex">🗓️ Seg–Sex (07h / 14h)</button>
           <button id="btnAddRow" class="btn btn-secondary">+ Nova Linha</button>
+          <button id="btnPrintWhatsApp" class="btn btn-whatsapp" title="Gera uma imagem inteira da tabela sem cortes, pronta para copiar e colar no WhatsApp">📸 Print WhatsApp</button>
           <button id="btnExportXlsx" class="btn btn-excel">📥 Exportar Excel (.xlsx)</button>
           <button id="btnClearDay" class="btn btn-danger-outline">🗑️ Limpar</button>
         </div>
@@ -369,6 +370,30 @@
       </div>
     </section>
   </main>
+
+  <!-- Modal: Print Completo da Escala para WhatsApp -->
+  <div id="modalWhatsAppPrint" class="modal-backdrop" style="display:none;">
+    <div class="modal-card modal-xl">
+      <div class="modal-header modal-header-whatsapp">
+        <h3>📸 Print Completo da Escala para WhatsApp</h3>
+        <button class="modal-close" data-close="modalWhatsAppPrint">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-text mb-12">
+          A tabela inteira (todas as colunas preenchidas, sem cortes e em alta definição) foi gerada abaixo. Clique em <strong>Copiar Imagem</strong> e dê <strong>Ctrl + V</strong> direto no grupo do WhatsApp, ou clique em <strong>Baixar PNG</strong>.
+        </p>
+        <div class="whatsapp-preview-wrap">
+          <img id="whatsappPreviewImg" alt="Prévia da escala completa para WhatsApp" />
+        </div>
+      </div>
+      <div class="modal-footer modal-footer-pinned">
+        <button type="button" id="btnCopyWhatsAppText" class="btn btn-outline">💬 Copiar como Texto</button>
+        <button type="button" id="btnDownloadWhatsAppImg" class="btn btn-secondary">⬇️ Baixar Imagem (.png)</button>
+        <button type="button" id="btnCopyWhatsAppImg" class="btn btn-whatsapp">📋 Copiar Imagem (Colar no WhatsApp)</button>
+        <button type="button" class="btn btn-primary" data-close="modalWhatsAppPrint">Fechar</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal: Revezamento 3x (3 colaboradores em escala 4x2, 2 trabalham por turno) -->
   <div id="modalRevezamento" class="modal-backdrop" style="display:none;">
@@ -684,9 +709,10 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="js/initialData.js?v=20261205b"></script>
-  <script src="js/xlsx.js?v=20261205b"></script>
-  <script src="js/firebase.js?v=20261205b"></script>
-  <script src="js/app.js?v=20261205b"></script>
+  <script src="js/initialData.js?v=20261205c"></script>
+  <script src="js/xlsx.js?v=20261205c"></script>
+  <script src="js/whatsappPrint.js?v=20261205c"></script>
+  <script src="js/firebase.js?v=20261205c"></script>
+  <script src="js/app.js?v=20261205c"></script>
 </body>
 </html>

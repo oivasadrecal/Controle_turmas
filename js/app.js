@@ -3695,6 +3695,80 @@
     });
     document.getElementById('btnSaveDay').addEventListener('click', saveCurrentDay);
     document.getElementById('btnExportXlsx').addEventListener('click', exportCurrentDayXlsx);
+
+    let lastWhatsAppCanvas = null;
+    const btnPrintWhatsApp = document.getElementById('btnPrintWhatsApp');
+    if (btnPrintWhatsApp) {
+      btnPrintWhatsApp.addEventListener('click', () => {
+        if (!window.TurmasWhatsAppPrint) {
+          showToast('Módulo de print ainda carregando. Recarregue a página.');
+          return;
+        }
+        const filledRows = currentRows.filter(isRowFilled);
+        const rowsToPrint = filledRows.length > 0 ? filledRows : currentRows.slice(0, 5);
+        lastWhatsAppCanvas = window.TurmasWhatsAppPrint.renderScheduleCanvas({
+          dateIso: selectedDate,
+          guarda: selectedGuarda,
+          rows: rowsToPrint,
+        });
+        const imgEl = document.getElementById('whatsappPreviewImg');
+        if (imgEl) imgEl.src = lastWhatsAppCanvas.toDataURL('image/png');
+        document.getElementById('modalWhatsAppPrint').style.display = 'flex';
+      });
+    }
+
+    const btnCopyWhatsAppImg = document.getElementById('btnCopyWhatsAppImg');
+    if (btnCopyWhatsAppImg) {
+      btnCopyWhatsAppImg.addEventListener('click', async () => {
+        if (!lastWhatsAppCanvas) return;
+        try {
+          if (!navigator.clipboard || !window.ClipboardItem) {
+            throw new Error('ClipboardItem indisponível');
+          }
+          const blob = await new Promise((resolve) => lastWhatsAppCanvas.toBlob(resolve, 'image/png'));
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+          showToast('✅ Imagem copiada! Agora abra o WhatsApp e aperte Ctrl + V para enviar.');
+        } catch (err) {
+          console.error('Erro ao copiar imagem:', err);
+          showToast('Seu navegador não permitiu copiar imagem direto — clique em "Baixar Imagem (.png)" e arraste para o WhatsApp.');
+        }
+      });
+    }
+
+    const btnDownloadWhatsAppImg = document.getElementById('btnDownloadWhatsAppImg');
+    if (btnDownloadWhatsAppImg) {
+      btnDownloadWhatsAppImg.addEventListener('click', () => {
+        if (!lastWhatsAppCanvas) return;
+        const safeGuarda = selectedGuarda.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+        const a = document.createElement('a');
+        a.href = lastWhatsAppCanvas.toDataURL('image/png');
+        a.download = `Apresentacao_${selectedDate}_${safeGuarda}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast('Imagem PNG baixada! Agora é só enviar no grupo do WhatsApp.');
+      });
+    }
+
+    const btnCopyWhatsAppText = document.getElementById('btnCopyWhatsAppText');
+    if (btnCopyWhatsAppText) {
+      btnCopyWhatsAppText.addEventListener('click', async () => {
+        if (!window.TurmasWhatsAppPrint) return;
+        const filledRows = currentRows.filter(isRowFilled);
+        const text = window.TurmasWhatsAppPrint.buildWhatsAppText({
+          dateIso: selectedDate,
+          guarda: selectedGuarda,
+          rows: filledRows,
+        });
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('✅ Texto formatado copiado! Cole no WhatsApp com Ctrl + V.');
+        } catch (err) {
+          console.error(err);
+          showToast('Não foi possível copiar o texto automaticamente.');
+        }
+      });
+    }
     document.getElementById('btnAddRow').addEventListener('click', () => {
       currentRows.push(createEmptyRow(selectedDate, selectedGuarda));
       markDirty();
