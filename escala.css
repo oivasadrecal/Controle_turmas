@@ -235,6 +235,93 @@ body {
   flex-wrap: wrap;
 }
 
+/* Date Navigation Bar */
+.date-nav-bar {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.date-nav-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.portal-date-input {
+  padding: 6px 10px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy);
+  background: #f8fafc;
+}
+
+.portal-date-readable {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--navy);
+}
+
+.hero-dupla-box {
+  margin-top: 8px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+}
+
+.hero-card.theme-noite .hero-dupla-box {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+}
+
+.dupla-members-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.member-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #e8f0fe;
+  color: #1e3a8a;
+  border: 1px solid #bfdbfe;
+  padding: 3px 9px;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.member-pill.is-me {
+  background: #ccfbf1;
+  color: #115e59;
+  border-color: #5eead4;
+}
+
+.member-plus {
+  font-weight: 800;
+  color: #64748b;
+  font-size: 12px;
+}
+
 /* Hero Card - TODAY */
 .hero-card {
   border-radius: 16px;

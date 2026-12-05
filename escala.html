@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Minha Escala — Light</title>
-  <link rel="stylesheet" href="escala.css?v=20261205g" />
+  <link rel="stylesheet" href="escala.css?v=20261205h" />
 </head>
 <body>
   <header class="portal-topbar">
@@ -58,17 +58,24 @@
         </div>
       </div>
 
-      <!-- Cartão principal de HOJE (trabalhando ou bonequinho na praia de folga) -->
+      <!-- Barra de navegação de data -->
+      <div class="date-nav-bar">
+        <div class="date-nav-controls">
+          <button type="button" id="btnPortalPrevDay" class="btn btn-outline btn-sm" title="Dia anterior">◀</button>
+          <input type="date" id="portalDateInput" class="portal-date-input" />
+          <button type="button" id="btnPortalToday" class="btn btn-outline btn-sm">Hoje</button>
+          <button type="button" id="btnPortalNextDay" class="btn btn-outline btn-sm" title="Próximo dia">▶</button>
+        </div>
+        <span id="portalDateReadable" class="portal-date-readable"></span>
+      </div>
+
+      <!-- Cartão principal da data consultada (trabalhando ou bonequinho na praia de folga) -->
       <div id="heroTodayCard" class="hero-card"></div>
 
-      <!-- Lista dos próximos dias -->
-      <div class="schedule-card">
+      <!-- Lista somente dos 4 dias de trabalho (oculta automaticamente se estiver de folga na data) -->
+      <div id="scheduleCard" class="schedule-card">
         <div class="schedule-card-header">
-          <h3>📅 Sua Escala</h3>
-          <div class="range-pills">
-            <button type="button" class="range-pill active" data-days="15">15 dias</button>
-            <button type="button" class="range-pill" data-days="30">30 dias</button>
-          </div>
+          <h3>📅 Próximos 4 Dias de Trabalho (a partir de <span id="scheduleFromLabel"></span>)</h3>
         </div>
         <div id="dayList" class="day-list"></div>
       </div>
@@ -157,8 +164,8 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="js/initialData.js?v=20261205g"></script>
-  <script src="js/firebase.js?v=20261205g"></script>
-  <script src="js/escala.js?v=20261205g"></script>
+  <script src="js/initialData.js?v=20261205h"></script>
+  <script src="js/firebase.js?v=20261205h"></script>
+  <script src="js/escala.js?v=20261205h"></script>
 </body>
 </html>

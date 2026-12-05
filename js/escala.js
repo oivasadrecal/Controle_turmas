@@ -65,8 +65,8 @@
 
   let db = null;
   let activeColab = null;
-  let daysToShow = 15;
-  let todayIso = getLocalTodayIso();
+  let selectedDate = getLocalTodayIso();
+  const realTodayIso = getLocalTodayIso();
 
   function getLocalTodayIso() {
     const now = new Date();
@@ -405,126 +405,125 @@
 
   function renderHeroToday(colab) {
     const hero = document.getElementById('heroTodayCard');
-    const sh = getColaboradorShift(colab, todayIso);
-    const weekday = getWeekdayName(todayIso);
-    const dateBr = formatDateBr(todayIso);
+    const scheduleCard = document.getElementById('scheduleCard');
+    const sh = getColaboradorShift(colab, selectedDate);
+    const weekday = getWeekdayName(selectedDate);
+    const dateBr = formatDateBr(selectedDate);
+    const isRealToday = selectedDate === realTodayIso;
 
     if (!sh.works && sh.reason === 'FOLGA') {
-      const nextWork = findNextWorkDay(colab, todayIso);
+      const nextWork = findNextWorkDay(colab, selectedDate);
       const nextText = nextWork
         ? `Próximo plantão: <strong>${getWeekdayName(nextWork.dateIso)}, ${formatDateBr(nextWork.dateIso)}</strong> — <strong>${escapeHtml(nextWork.sh.guarda)}</strong> (${escapeHtml(nextWork.sh.faixa)})`
         : 'Sem próximo plantão previsto nos próximos 30 dias.';
 
       hero.className = 'hero-card theme-folga';
       hero.innerHTML = `
-        <div class="folga-pill">🏖️ ${escapeHtml(weekday)}, ${escapeHtml(dateBr)} • ${escapeHtml(sh.short)}</div>
+        <div class="folga-pill">🏖️ ${isRealToday ? 'HOJE • ' : ''}${escapeHtml(weekday)}, ${escapeHtml(dateBr)} • ${escapeHtml(sh.short)}</div>
         <div class="beach-scene-wrap">${buildBeachSvg()}</div>
         <h2>Você está de folga. Aproveite seu dia.</h2>
         <div class="hero-next-shift">${nextText}</div>
       `;
-      return;
+      if (scheduleCard) scheduleCard.style.display = 'none';
+      return false;
     }
 
     if (!sh.works) {
       hero.className = 'hero-card theme-away';
       hero.innerHTML = `
-        <div class="hero-kicker">${escapeHtml(weekday)}, ${escapeHtml(dateBr)}</div>
+        <div class="hero-kicker">${isRealToday ? 'HOJE • ' : ''}${escapeHtml(weekday)}, ${escapeHtml(dateBr)}</div>
         <h2 class="hero-shift-title">${escapeHtml(sh.short)}</h2>
         <p style="margin:6px 0 0;font-size:13px;">Consulte a gestão caso precise atualizar sua escala.</p>
       `;
-      return;
+      if (scheduleCard) scheduleCard.style.display = 'none';
+      return false;
     }
 
     const themeCls = sh.guarda === 'MANHÃ' ? 'theme-manha' : sh.guarda === 'TARDE' ? 'theme-tarde' : 'theme-noite';
     const icon = sh.guarda === 'MANHÃ' ? '☀️' : sh.guarda === 'TARDE' ? '🌇' : '🌙';
-    const partnerInfo = findPartnerOnDate(colab, todayIso, sh.guarda);
+    const partnerInfo = findPartnerOnDate(colab, selectedDate, sh.guarda);
+    const myName = displayColabName(colab);
+    const partnerName = partnerInfo && partnerInfo.partnerName ? partnerInfo.partnerName : '';
 
     hero.className = `hero-card ${themeCls}`;
     hero.innerHTML = `
       <div class="hero-work-grid">
-        <div>
-          <div class="hero-kicker">HOJE • ${escapeHtml(weekday)}, ${escapeHtml(dateBr)}</div>
+        <div style="flex:1;min-width:240px;">
+          <div class="hero-kicker">${isRealToday ? 'HOJE • ' : ''}${escapeHtml(weekday)}, ${escapeHtml(dateBr)}</div>
           <h2 class="hero-shift-title">${icon} Plantão: ${escapeHtml(sh.guarda)} <small style="font-size:13px;opacity:0.85;">(${escapeHtml(sh.short)})</small></h2>
           <div class="hero-time-big">🕒 Horário: ${escapeHtml(sh.faixa)}</div>
-          <div class="hero-meta-row">
-            ${partnerInfo && partnerInfo.partnerName ? `<span>🤝 Dupla: <strong>${escapeHtml(partnerInfo.partnerName)}</strong></span>` : ''}
-            ${partnerInfo && partnerInfo.auto ? `<span>🚐 Auto: <strong>${escapeHtml(partnerInfo.auto)}</strong></span>` : ''}
+          <div class="hero-dupla-box">
+            <div><strong>👷 Colaborador 1:</strong> ${escapeHtml(myName)} <small>(${escapeHtml(colab.matricula)})</small></div>
+            <div><strong>👷 Colaborador 2:</strong> ${partnerName ? escapeHtml(partnerName) : '<span style="opacity:0.75;">Sem parceiro definido</span>'}</div>
+            ${partnerInfo && partnerInfo.auto ? `<div><strong>🚐 Auto / Viatura:</strong> ${escapeHtml(partnerInfo.auto)}${partnerInfo.viaturaOfs ? ` (${escapeHtml(partnerInfo.viaturaOfs)})` : ''}</div>` : ''}
           </div>
         </div>
         <div>
-          <button type="button" class="btn btn-swap" data-open-swap-date="${escapeHtml(todayIso)}">🔄 Solicitar Troca</button>
+          <button type="button" class="btn btn-swap" data-open-swap-date="${escapeHtml(selectedDate)}">🔄 Solicitar Troca</button>
         </div>
       </div>
     `;
+    if (scheduleCard) scheduleCard.style.display = 'block';
+    return true;
   }
 
   function renderScheduleList(colab) {
     const container = document.getElementById('dayList');
-    const rows = [];
+    const fromLbl = document.getElementById('scheduleFromLabel');
+    if (fromLbl) fromLbl.textContent = formatDateBr(selectedDate);
 
-    for (let i = 0; i < daysToShow; i++) {
-      const dIso = addDaysIso(todayIso, i);
+    const rows = [];
+    const myName = displayColabName(colab);
+
+    // Collect only the next 4 work days starting from selectedDate
+    for (let i = 0; i < 40 && rows.length < 4; i++) {
+      const dIso = addDaysIso(selectedDate, i);
       const sh = getColaboradorShift(colab, dIso);
+      if (!sh.works) continue;
+
       const weekday = getWeekdayName(dIso);
       const dateBr = formatDateBr(dIso);
-      const isToday = i === 0;
+      const isSelected = dIso === selectedDate;
+      const isRealToday = dIso === realTodayIso;
 
       const tagCls =
         sh.guarda === 'MANHÃ'
           ? 'tag-m'
           : sh.guarda === 'TARDE'
             ? 'tag-t'
-            : sh.guarda === 'NOITE'
-              ? 'tag-n'
-              : sh.reason === 'FOLGA'
-                ? 'tag-f'
-                : 'tag-a';
+            : 'tag-n';
 
-      const icon =
-        sh.guarda === 'MANHÃ'
-          ? '☀️'
-          : sh.guarda === 'TARDE'
-            ? '🌇'
-            : sh.guarda === 'NOITE'
-              ? '🌙'
-              : sh.reason === 'FOLGA'
-                ? '🏖️'
-                : 'ℹ️';
-
-      const partnerInfo = sh.works ? findPartnerOnDate(colab, dIso, sh.guarda) : null;
-      const subText = sh.works
-        ? `🕒 ${sh.faixa}${partnerInfo && partnerInfo.partnerName ? ` • 🤝 ${partnerInfo.partnerName}` : ''}`
-        : sh.reason === 'FOLGA'
-          ? 'Dia de descanso'
-          : sh.short;
+      const icon = sh.guarda === 'MANHÃ' ? '☀️' : sh.guarda === 'TARDE' ? '🌇' : '🌙';
+      const partnerInfo = findPartnerOnDate(colab, dIso, sh.guarda);
+      const partnerName = partnerInfo && partnerInfo.partnerName ? partnerInfo.partnerName : '';
 
       rows.push(`
-        <div class="day-row ${isToday ? 'is-today' : ''} ${!sh.works ? 'is-off' : ''}">
+        <div class="day-row ${isSelected ? 'is-today' : ''}">
           <div class="day-date-col">
-            <strong>${escapeHtml(dateBr)}${isToday ? '<span class="today-chip">HOJE</span>' : ''}</strong>
+            <strong>${escapeHtml(dateBr)}${isRealToday ? '<span class="today-chip">HOJE</span>' : ''}</strong>
             <span>${escapeHtml(weekday)}</span>
           </div>
           <div class="day-shift-col">
-            <span class="shift-tag ${tagCls}">${icon} ${escapeHtml(sh.short)}</span>
-            <span class="day-sub">${escapeHtml(subText)}</span>
+            <span class="shift-tag ${tagCls}">${icon} ${escapeHtml(sh.short)} • 🕒 ${escapeHtml(sh.faixa)}</span>
+            <div class="dupla-members-line">
+              <span class="member-pill is-me">👷 ${escapeHtml(myName)}</span>
+              ${partnerName ? `<span class="member-plus">+</span><span class="member-pill">👷 ${escapeHtml(partnerName)}</span>` : ''}
+            </div>
           </div>
           <div>
-            ${
-              sh.works
-                ? `<button type="button" class="btn btn-outline btn-sm" data-open-swap-date="${escapeHtml(dIso)}">🔄 Trocar</button>`
-                : ''
-            }
+            <button type="button" class="btn btn-outline btn-sm" data-open-swap-date="${escapeHtml(dIso)}">🔄 Trocar</button>
           </div>
         </div>
       `);
     }
 
-    container.innerHTML = rows.join('');
+    container.innerHTML = rows.length
+      ? rows.join('')
+      : '<div style="padding:16px;text-align:center;color:#64748b;font-size:13px;">Nenhum dia de trabalho encontrado a partir desta data.</div>';
   }
 
   function renderColabPortal(colab) {
     activeColab = colab;
-    todayIso = getLocalTodayIso();
     try {
       localStorage.setItem(LAST_MAT_KEY, colab.matricula);
     } catch (e) {
@@ -537,15 +536,19 @@
 
     document.getElementById('colabNomeTitle').textContent = colab.nome;
     document.getElementById('colabInfoSub').textContent = `Matrícula: ${colab.matricula} • ${getEscalaLabel(colab)}`;
+    document.getElementById('portalDateInput').value = selectedDate;
+    document.getElementById('portalDateReadable').textContent = `${getWeekdayName(selectedDate)}, ${formatDateBr(selectedDate)}`;
 
-    renderHeroToday(colab);
-    renderScheduleList(colab);
+    const isWorkingOnSelectedDate = renderHeroToday(colab);
+    if (isWorkingOnSelectedDate) {
+      renderScheduleList(colab);
+    }
   }
 
   function updateSwapModalTargetList() {
     if (!db || !activeColab) return;
     const tipo = (document.querySelector('input[name="swapTipo"]:checked') || {}).value || 'DUPLA';
-    const dataOrigem = document.getElementById('swapDataOrigem').value || todayIso;
+    const dataOrigem = document.getElementById('swapDataOrigem').value || selectedDate;
     const sh = getColaboradorShift(activeColab, dataOrigem);
     const partnerInfo = sh.works ? findPartnerOnDate(activeColab, dataOrigem, sh.guarda) : null;
 
@@ -595,7 +598,7 @@
     document.getElementById('swapFooterForm').style.display = 'flex';
     document.getElementById('swapFooterSuccess').style.display = 'none';
 
-    const defaultOrigin = prefillDateIso || (findNextWorkDay(activeColab, addDaysIso(todayIso, -1)) || { dateIso: todayIso }).dateIso;
+    const defaultOrigin = prefillDateIso || (findNextWorkDay(activeColab, addDaysIso(selectedDate, -1)) || { dateIso: selectedDate }).dateIso;
     document.getElementById('swapDataOrigem').value = defaultOrigin;
     document.getElementById('swapDataDestino').value = addDaysIso(defaultOrigin, 1);
     updateSwapModalTargetList();
@@ -724,13 +727,23 @@
       }
     });
 
-    document.querySelectorAll('.range-pill').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.range-pill').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-        daysToShow = Number(btn.getAttribute('data-days')) || 15;
-        if (activeColab) renderScheduleList(activeColab);
-      });
+    document.getElementById('btnPortalPrevDay').addEventListener('click', () => {
+      selectedDate = addDaysIso(selectedDate, -1);
+      if (activeColab) renderColabPortal(activeColab);
+    });
+    document.getElementById('btnPortalNextDay').addEventListener('click', () => {
+      selectedDate = addDaysIso(selectedDate, 1);
+      if (activeColab) renderColabPortal(activeColab);
+    });
+    document.getElementById('btnPortalToday').addEventListener('click', () => {
+      selectedDate = getLocalTodayIso();
+      if (activeColab) renderColabPortal(activeColab);
+    });
+    document.getElementById('portalDateInput').addEventListener('change', (e) => {
+      if (e.target.value) {
+        selectedDate = e.target.value;
+        if (activeColab) renderColabPortal(activeColab);
+      }
     });
 
     document.querySelectorAll('input[name="swapTipo"]').forEach((r) => {
