@@ -806,12 +806,42 @@
         tipo: '',
         viaturaOfs: '',
         kitMd: '',
-        infoGuarda: 'REVEZAMENTO 4x2 MADRUGADA (22:30–07:30)',
+        infoGuarda: '',
         horariosPorGuarda: {
           'NOITE': { login: '22:30', refeicao: '02:30' },
         },
       });
       loaded.migracoes.add_trio_madrugada_2230_v1 = true;
+      loaded._needsSaveAfterMigration = true;
+    }
+
+    // Limpa o texto automático "REVEZAMENTO 4x2 ..." de Informações de Guarda
+    if (!loaded.migracoes.clear_revezamento_default_info_v1) {
+      const isAutoRevInfo = (txt) => /^REVEZAMENTO\s+4X2\b/i.test(String(txt || '').trim());
+      (loaded.duplasPadrao || []).forEach((d) => {
+        if (isAutoRevInfo(d.infoGuarda)) {
+          d.infoGuarda = '';
+          loaded._needsSaveAfterMigration = true;
+        }
+      });
+      const migratedDays = Array.isArray(loaded._migratedDayKeys) ? [...loaded._migratedDayKeys] : [];
+      Object.keys(loaded.escalasDiarias || {}).forEach((dayKey) => {
+        const entry = loaded.escalasDiarias[dayKey];
+        if (!entry || !Array.isArray(entry.rows)) return;
+        let changed = false;
+        entry.rows.forEach((r) => {
+          if (isAutoRevInfo(r.infoGuarda)) {
+            r.infoGuarda = '';
+            changed = true;
+          }
+        });
+        if (changed) {
+          if (!migratedDays.includes(dayKey)) migratedDays.push(dayKey);
+          loaded._needsSaveAfterMigration = true;
+        }
+      });
+      if (migratedDays.length > 0) loaded._migratedDayKeys = migratedDays;
+      loaded.migracoes.clear_revezamento_default_info_v1 = true;
       loaded._needsSaveAfterMigration = true;
     }
 
@@ -3400,7 +3430,7 @@
           viaturaOfs: autoInput ? (vt ? vt.viaturaOfs : '') : (prev ? prev.viaturaOfs || '' : ''),
           telefone: autoInput ? (vt ? vt.telefone : '') : (prev ? prev.telefone || '' : ''),
           kitMd: prev ? prev.kitMd || '' : '',
-          infoGuarda: (prev && prev.infoGuarda) || `REVEZAMENTO 4x2 ${guarda} (${login})`,
+          infoGuarda: (prev && prev.infoGuarda) || '',
           horariosPorGuarda: hMap,
         };
 
