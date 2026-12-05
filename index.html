@@ -105,6 +105,7 @@
 
         <div class="action-group-right">
           <button id="btnModal24h" class="btn btn-24h" title="Cadastrar equipes na escala 24h (4 Manhã → 2 Folgas → 4 Madrugada → 2 Folgas → 4 Tarde → 2 Folgas)">🔄 Escala 24h (4x2)</button>
+          <button id="btnModalRevezamento" class="btn btn-revezamento" title="Cadastrar, editar ou remover revezamento 3x (4x2 com 3 colaboradores)">🔁 Revezamento 3x</button>
           <button id="btnModalSegSex" class="btn btn-segsex">🗓️ Seg–Sex (07h / 14h)</button>
           <button id="btnAddRow" class="btn btn-secondary">+ Nova Linha</button>
           <button id="btnExportXlsx" class="btn btn-excel">📥 Exportar Excel (.xlsx)</button>
@@ -368,6 +369,77 @@
       </div>
     </section>
   </main>
+
+  <!-- Modal: Revezamento 3x (3 colaboradores em escala 4x2, 2 trabalham por turno) -->
+  <div id="modalRevezamento" class="modal-backdrop" style="display:none;">
+    <div class="modal-card modal-wide">
+      <div class="modal-header modal-header-revezamento">
+        <h3>🔁 Revezamento 3x (Escala 4x2 — 3 Colaboradores)</h3>
+        <button class="modal-close" data-close="modalRevezamento">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-text mb-12">
+          Cadastre, edite ou encerre equipes de <strong>3 colaboradores em revezamento 4x2</strong> (sempre 2 trabalham juntos a cada turno e 1 folga, trocando a cada 2 dias).
+        </p>
+
+        <form id="formRevezamento" class="segsex-form">
+          <input type="hidden" id="revId" />
+          <div class="form-grid-2">
+            <div class="field">
+              <label>Data base (referência) *</label>
+              <input type="date" id="revDataBase" required />
+            </div>
+            <div class="field">
+              <label>Guarda (Turno Fixo) *</label>
+              <select id="revGuarda" required>
+                <option value="NOITE">🌙 NOITE / Madrugada</option>
+                <option value="MANHÃ">☀️ MANHÃ</option>
+                <option value="TARDE">🌇 TARDE</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Horário Login / Refeição *</label>
+              <div class="inline-pair">
+                <input type="text" id="revLogin" list="listLogin" required placeholder="22:30" />
+                <input type="text" id="revRefeicao" list="listRefeicao" placeholder="02:30" />
+              </div>
+            </div>
+            <div class="field">
+              <label>Auto / Viatura (opcional)</label>
+              <input type="text" id="revAuto" list="listAutos" placeholder="Ex: 0385-6" />
+            </div>
+            <div class="field">
+              <label>Integrante 1 (1º dia na data base) *</label>
+              <input type="text" id="revMembro1" list="listColabs1" required placeholder="Digite nome ou matrícula..." />
+            </div>
+            <div class="field">
+              <label>Integrante 2 (3º dia na data base) *</label>
+              <input type="text" id="revMembro2" list="listColabs1" required placeholder="Digite nome ou matrícula..." />
+            </div>
+            <div class="field">
+              <label>Integrante 3 (1ª folga na data base) *</label>
+              <input type="text" id="revMembro3" list="listColabs1" required placeholder="Digite nome ou matrícula..." />
+            </div>
+            <div class="field" style="display:flex;align-items:flex-end;justify-content:flex-end;gap:6px;">
+              <button type="button" id="btnCancelEditRev" class="btn btn-outline-sm" style="display:none;">Cancelar</button>
+              <button type="submit" id="btnSaveRev" class="btn btn-revezamento">+ Salvar Revezamento 3x</button>
+            </div>
+          </div>
+          <div id="revPreview" class="escala24h-preview"></div>
+        </form>
+
+        <hr class="divider" />
+
+        <div>
+          <h4 class="segsex-sub">🔁 Equipes em Revezamento 3x (<span id="countRevezamento">0</span>)</h4>
+          <div id="listRevezamento" class="escala24h-list"></div>
+        </div>
+      </div>
+      <div class="modal-footer modal-footer-pinned">
+        <button type="button" class="btn btn-primary" data-close="modalRevezamento">Concluir</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Modal: Cadastrar Equipes Escala 24h (4x2: Manhã -> Madrugada -> Tarde) -->
   <div id="modal24h" class="modal-backdrop" style="display:none;">

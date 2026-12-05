@@ -2312,13 +2312,16 @@
           const folgando = detalhes.filter((x) => !trabalhando.includes(x));
           const t1 = trabalhando[0];
           const t2 = trabalhando[1];
-          const hn = getDuplaHorarios(d, d.guarda === 'AUTO' ? 'NOITE' : d.guarda);
+          const gTarget = d.guarda === 'AUTO' ? 'NOITE' : d.guarda;
+          const hn = getDuplaHorarios(d, gTarget);
+          const gBadgeCls = gTarget === 'MANHÃ' ? 'shift-m' : gTarget === 'TARDE' ? 'shift-t' : 'shift-n';
+          const gShort = gTarget === 'MANHÃ' ? 'M' : gTarget === 'TARDE' ? 'T' : 'N';
           const folgaLbl = folgando
             .map((x) => `${x.col ? displayColabName(x.col) : x.mat} (${x.sh.short})`)
             .join(', ');
           return `
           <tr data-dupla-id="${escapeHtml(d.id)}">
-            <td><strong>🔄 Revezamento (${d.membros.length}x)</strong><br/><small>${escapeHtml(d.guarda)}</small></td>
+            <td><strong>🔁 Revezamento (${d.membros.length}x)</strong><br/><small>${escapeHtml(gTarget)}</small></td>
             <td>${t1 ? `<code>${escapeHtml(t1.mat)}</code> — ${escapeHtml(displayColabName(t1.col))} <small>(${escapeHtml(t1.sh.short)})</small>` : '<span class="muted-text">—</span>'}</td>
             <td>${t2 ? `<code>${escapeHtml(t2.mat)}</code> — ${escapeHtml(displayColabName(t2.col))} <small>(${escapeHtml(t2.sh.short)})</small>` : '<span class="muted-text">—</span>'}${folgaLbl ? `<div class="muted-text" style="font-size:11px;margin-top:2px;">Folga hoje: ${escapeHtml(folgaLbl)}</div>` : ''}</td>
             <td>
@@ -2326,11 +2329,12 @@
               <span style="${String(d.viaturaOfs || '').startsWith('OMBLC') ? 'background:#fff200;padding:1px 5px;font-weight:700;' : ''}">${escapeHtml(d.viaturaOfs || '—')}</span>
             </td>
             <td>${escapeHtml(d.telefone || '—')}</td>
-            <td><small>N: ${escapeHtml(hn.login)} / ${escapeHtml(hn.refeicao)}</small></td>
+            <td><small>${gShort}: ${escapeHtml(hn.login)} / ${escapeHtml(hn.refeicao)}</small></td>
             <td>${escapeHtml(d.infoGuarda || '—')}</td>
-            <td><span class="status-badge shift-n">NOITE ${escapeHtml(hn.login)}</span></td>
+            <td><span class="status-badge ${gBadgeCls}">${escapeHtml(gTarget)} ${escapeHtml(hn.login)}</span></td>
             <td>
-              <button class="icon-btn del" data-dupla-action="delete" title="Excluir revezamento">✕</button>
+              <button class="btn btn-outline-sm" data-dupla-action="edit">Editar</button>
+              <button class="icon-btn del" data-dupla-action="delete" title="Encerrar / excluir revezamento">✕</button>
             </td>
           </tr>`;
         }
@@ -2685,6 +2689,190 @@
     listEl.innerHTML = items.length ? items.join('') : '<span class="muted-text">Nenhuma equipe cadastrada na escala 24h ainda.</span>';
   }
 
+  function resetRevezamentoForm() {
+    const form = document.getElementById('formRevezamento');
+    if (!form) return;
+    form.reset();
+    document.getElementById('revId').value = '';
+    document.getElementById('revDataBase').value = selectedDate;
+    const defaultG = selectedGuarda === 'MANHÃ' || selectedGuarda === 'TARDE' ? selectedGuarda : 'NOITE';
+    document.getElementById('revGuarda').value = defaultG;
+    if (defaultG === 'NOITE') {
+      document.getElementById('revLogin').value = '22:30';
+      document.getElementById('revRefeicao').value = '02:30';
+    } else {
+      const defH = getDefaultHorarios(defaultG);
+      document.getElementById('revLogin').value = defH.login;
+      document.getElementById('revRefeicao').value = defH.refeicao;
+    }
+    const btnSave = document.getElementById('btnSaveRev');
+    const btnCancel = document.getElementById('btnCancelEditRev');
+    if (btnSave) btnSave.textContent = '+ Salvar Revezamento 3x';
+    if (btnCancel) btnCancel.style.display = 'none';
+    renderRevezamentoPreview();
+  }
+
+  function renderRevezamentoPreview() {
+    const box = document.getElementById('revPreview');
+    if (!box) return;
+    const base = document.getElementById('revDataBase').value || selectedDate;
+    const guarda = document.getElementById('revGuarda').value || 'NOITE';
+    const shortName = (inputId, fallback) => {
+      const raw = (document.getElementById(inputId).value || '').trim();
+      if (!raw) return fallback;
+      const col = findColaborador(raw);
+      const full = col ? displayColabName(col) : raw.replace(/\s*\(\d+\)\s*$/, '');
+      return full.split(/\s+/).slice(0, 2).join(' ');
+    };
+    const n1 = shortName('revMembro1', 'Int. 1');
+    const n2 = shortName('revMembro2', 'Int. 2');
+    const n3 = shortName('revMembro3', 'Int. 3');
+    const stepCls = guarda === 'MANHÃ' ? 'step-m' : guarda === 'TARDE' ? 'step-t' : 'step-n';
+
+    const blocks = [
+      { d0: 0, d1: 1, pair: `${n2} + ${n1}`, off: n3 },
+      { d0: 2, d1: 3, pair: `${n1} + ${n3}`, off: n2 },
+      { d0: 4, d1: 5, pair: `${n3} + ${n2}`, off: n1 },
+    ];
+    box.innerHTML =
+      `<span class="muted-text" style="font-weight:600;margin-right:2px;">Ciclo 6d:</span>` +
+      blocks
+        .map((b) => {
+          const r = `${formatDateShortBr(addDaysIso(base, b.d0))}–${formatDateShortBr(addDaysIso(base, b.d1))}`;
+          return `<span class="escala24h-step ${stepCls}">${escapeHtml(r)}: ${escapeHtml(b.pair)} <small>(Folga: ${escapeHtml(b.off)})</small></span>`;
+        })
+        .join('<span class="escala24h-arrow">→</span>');
+  }
+
+  function renderRevezamentoModalList() {
+    const listEl = document.getElementById('listRevezamento');
+    const countEl = document.getElementById('countRevezamento');
+    if (!listEl || !countEl) return;
+
+    const trios = db.duplasPadrao.filter((d) => Array.isArray(d.membros) && d.membros.length >= 3);
+    countEl.textContent = trios.length;
+
+    if (trios.length === 0) {
+      listEl.innerHTML = '<span class="muted-text">Nenhuma equipe de revezamento 3x ativa.</span>';
+      return;
+    }
+
+    listEl.innerHTML = trios
+      .map((d) => {
+        const gTarget = d.guarda === 'AUTO' ? 'NOITE' : d.guarda;
+        const hn = getDuplaHorarios(d, gTarget);
+        const detalhes = d.membros.map((m) => {
+          const c = db.colaboradores.find((x) => x.matricula === m);
+          const sh = c ? getColaboradorShift(c, selectedDate) : { works: false, guarda: null, short: '—', dayInShift: 0 };
+          return { mat: m, col: c, sh };
+        });
+        const trabalhando = detalhes
+          .filter((x) => x.col && x.sh.works && x.sh.guarda === gTarget)
+          .sort((a, b) => (b.sh.dayInShift || 0) - (a.sh.dayInShift || 0));
+        const folgando = detalhes.filter((x) => !trabalhando.includes(x));
+        const refCol = detalhes.find((x) => x.col && x.col.escala && x.col.escala.dataBase);
+        const baseBr = refCol ? formatDateBr(refCol.col.escala.dataBase) : '—';
+        const nomesTodos = detalhes.map((x) => (x.col ? displayColabName(x.col) : x.mat)).join(' • ');
+        const hojeStr = trabalhando.map((x) => displayColabName(x.col)).join(' + ') || '—';
+        const folgaStr = folgando.map((x) => (x.col ? displayColabName(x.col) : x.mat)).join(', ') || '—';
+        const vt = d.auto ? ` <small>(Auto ${escapeHtml(d.auto)})</small>` : '';
+        const bCls = gTarget === 'MANHÃ' ? 'shift-m' : gTarget === 'TARDE' ? 'shift-t' : 'shift-n';
+
+        return `
+        <div class="segsex-item">
+          <div class="escala24h-item-info">
+            <span><strong>${escapeHtml(nomesTodos)}</strong>${vt}</span>
+            <div class="escala24h-item-meta">
+              <span class="status-badge ${bCls}">${escapeHtml(gTarget)} ${escapeHtml(hn.login)}</span>
+              <span>Base: <strong>${escapeHtml(baseBr)}</strong></span>
+              <span>• Em ${formatDateBr(selectedDate)}: <strong>${escapeHtml(hojeStr)}</strong> (Folga: ${escapeHtml(folgaStr)})</span>
+            </div>
+          </div>
+          <div class="escala24h-item-actions">
+            <button type="button" class="icon-btn" data-edit-rev="${escapeHtml(d.id)}" title="Editar integrantes, data base ou horário">✎</button>
+            <button type="button" class="icon-btn del" data-remove-rev="${escapeHtml(d.id)}" title="Encerrar e remover este revezamento 3x">✕</button>
+          </div>
+        </div>`;
+      })
+      .join('');
+  }
+
+  function loadRevezamentoIntoForm(dupla) {
+    if (!dupla || !Array.isArray(dupla.membros)) return;
+    const cols = dupla.membros
+      .map((m) => db.colaboradores.find((c) => c.matricula === m))
+      .filter(Boolean);
+    const byOff = (off) => cols.find((c) => c.escala && Number(c.escala.offset) === off);
+    const m1 = byOff(0) || cols[0] || null;
+    const m2 = byOff(2) || cols.find((c) => c !== m1) || null;
+    const m3 = byOff(4) || cols.find((c) => c !== m1 && c !== m2) || null;
+
+    const gTarget = dupla.guarda === 'AUTO' ? 'NOITE' : dupla.guarda || 'NOITE';
+    const hn = getDuplaHorarios(dupla, gTarget);
+    const refBase = (m1 && m1.escala && m1.escala.dataBase) || selectedDate;
+
+    document.getElementById('revId').value = dupla.id;
+    document.getElementById('revDataBase').value = refBase;
+    document.getElementById('revGuarda').value = gTarget;
+    document.getElementById('revLogin').value = hn.login || '22:30';
+    document.getElementById('revRefeicao').value = hn.refeicao || '02:30';
+    document.getElementById('revAuto').value = dupla.auto || '';
+    document.getElementById('revMembro1').value = m1 ? `${displayColabName(m1)} (${m1.matricula})` : '';
+    document.getElementById('revMembro2').value = m2 ? `${displayColabName(m2)} (${m2.matricula})` : '';
+    document.getElementById('revMembro3').value = m3 ? `${displayColabName(m3)} (${m3.matricula})` : '';
+
+    const btnSave = document.getElementById('btnSaveRev');
+    const btnCancel = document.getElementById('btnCancelEditRev');
+    if (btnSave) btnSave.textContent = '💾 Atualizar Revezamento';
+    if (btnCancel) btnCancel.style.display = 'inline-flex';
+    renderRevezamentoPreview();
+    const modal = document.getElementById('modalRevezamento');
+    const bodyEl = modal && modal.querySelector('.modal-body');
+    if (bodyEl) bodyEl.scrollTop = 0;
+  }
+
+  function openRevezamentoModal(duplaToEdit = null) {
+    resetRevezamentoForm();
+    if (duplaToEdit) {
+      loadRevezamentoIntoForm(duplaToEdit);
+    }
+    renderRevezamentoModalList();
+    document.getElementById('modalRevezamento').style.display = 'flex';
+  }
+
+  function removeRevezamentoById(revId) {
+    const idx = db.duplasPadrao.findIndex((d) => d.id === revId);
+    if (idx < 0) return false;
+    const d = db.duplasPadrao[idx];
+    if (!confirm('Encerrar e remover este revezamento 3x? Os 3 colaboradores ficarão livres para você colocar em outra escala.')) {
+      return false;
+    }
+    const mats = Array.isArray(d.membros) ? d.membros : [d.matriculaElet1, d.matriculaElet2];
+    mats.forEach((m) => {
+      const c = db.colaboradores.find((x) => x.matricula === m);
+      if (c) {
+        c.escalaDefinida = false;
+        if (c.escala && c.escala.loginPadrao) delete c.escala.loginPadrao;
+      }
+    });
+    db.duplasPadrao.splice(idx, 1);
+    if (document.getElementById('revId') && document.getElementById('revId').value === revId) {
+      resetRevezamentoForm();
+    }
+    schedulePersist();
+    renderRevezamentoModalList();
+    if (!isDirty) loadCurrentDay();
+    else {
+      updateGuardaCountsAndBanner();
+      renderApresentacaoTable();
+      renderAvailableChips();
+    }
+    renderColaboradoresTable();
+    renderDuplasTable();
+    showToast('Revezamento 3x encerrado e removido!');
+    return true;
+  }
+
   function renderSegSexModalLists() {
     const list07 = document.getElementById('listSegSex07');
     const list14 = document.getElementById('listSegSex14');
@@ -2779,6 +2967,187 @@
     });
 
     document.getElementById('btnAutoFill').addEventListener('click', runAutoFill);
+
+    const btnModalRevezamento = document.getElementById('btnModalRevezamento');
+    if (btnModalRevezamento) {
+      btnModalRevezamento.addEventListener('click', () => openRevezamentoModal(null));
+    }
+
+    const revGuardaEl = document.getElementById('revGuarda');
+    if (revGuardaEl) {
+      revGuardaEl.addEventListener('change', (e) => {
+        if (!document.getElementById('revId').value) {
+          const g = e.target.value;
+          if (g === 'NOITE') {
+            document.getElementById('revLogin').value = '22:30';
+            document.getElementById('revRefeicao').value = '02:30';
+          } else {
+            const defH = getDefaultHorarios(g);
+            document.getElementById('revLogin').value = defH.login;
+            document.getElementById('revRefeicao').value = defH.refeicao;
+          }
+        }
+        renderRevezamentoPreview();
+      });
+    }
+    ['revDataBase', 'revMembro1', 'revMembro2', 'revMembro3'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', renderRevezamentoPreview);
+    });
+
+    const btnCancelEditRev = document.getElementById('btnCancelEditRev');
+    if (btnCancelEditRev) {
+      btnCancelEditRev.addEventListener('click', resetRevezamentoForm);
+    }
+
+    const formRevezamento = document.getElementById('formRevezamento');
+    if (formRevezamento) {
+      formRevezamento.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = (document.getElementById('revId').value || '').trim();
+        const dataBase = document.getElementById('revDataBase').value || selectedDate;
+        const guarda = document.getElementById('revGuarda').value || 'NOITE';
+        const login = (document.getElementById('revLogin').value || '').trim() || (guarda === 'NOITE' ? '22:30' : getDefaultHorarios(guarda).login);
+        const refeicao = (document.getElementById('revRefeicao').value || '').trim() || (guarda === 'NOITE' ? '02:30' : getDefaultHorarios(guarda).refeicao);
+
+        const c1 = findColaborador(document.getElementById('revMembro1').value);
+        const c2 = findColaborador(document.getElementById('revMembro2').value);
+        const c3 = findColaborador(document.getElementById('revMembro3').value);
+        if (!c1 || !c2 || !c3) {
+          showToast('Selecione os 3 integrantes válidos da lista de colaboradores.');
+          return;
+        }
+        if (new Set([c1.matricula, c2.matricula, c3.matricula]).size < 3) {
+          showToast('Os 3 integrantes do revezamento precisam ser pessoas diferentes.');
+          return;
+        }
+
+        const prevIdx = editId ? db.duplasPadrao.findIndex((d) => d.id === editId) : -1;
+        const prev = prevIdx >= 0 ? db.duplasPadrao[prevIdx] : null;
+        const newMats = new Set([c1.matricula, c2.matricula, c3.matricula]);
+
+        // If editing and a previous member was swapped out, free them
+        if (prev && Array.isArray(prev.membros)) {
+          prev.membros.forEach((oldMat) => {
+            if (!newMats.has(oldMat)) {
+              const oldCol = db.colaboradores.find((x) => x.matricula === oldMat);
+              if (oldCol) {
+                oldCol.escalaDefinida = false;
+                if (oldCol.escala && oldCol.escala.loginPadrao) delete oldCol.escala.loginPadrao;
+              }
+            }
+          });
+        }
+
+        // Apply 4x2 fixed shift with offsets 0 (1º dia), 2 (3º dia), 4 (1ª folga)
+        [
+          { col: c1, offset: 0 },
+          { col: c2, offset: 2 },
+          { col: c3, offset: 4 },
+        ].forEach(({ col, offset }) => {
+          col.guarda = guarda;
+          col.escalaDefinida = true;
+          col.escala = {
+            ...(col.escala || {}),
+            tipo: '4X2_FIXO',
+            dataBase,
+            offset,
+            loginPadrao: login,
+            diasSemana: [1, 2, 3, 4, 5],
+            diasTrabalho: 4,
+            diasFolga: 2,
+          };
+        });
+
+        const targetId = prev ? prev.id : `trio-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        // Remove these 3 members from any other saved dupla so they don't duplicate
+        db.duplasPadrao = db.duplasPadrao.filter((d) => {
+          if (d.id === targetId) return true;
+          if (Array.isArray(d.membros) && d.membros.some((m) => newMats.has(m))) return false;
+          if (newMats.has(d.matriculaElet1) || newMats.has(d.matriculaElet2)) return false;
+          return true;
+        });
+
+        const autoInput = (document.getElementById('revAuto').value || '').trim().toUpperCase();
+        const vt = autoInput ? findViaturaByAuto(autoInput) : null;
+        const hMap = { ...(prev && prev.horariosPorGuarda ? prev.horariosPorGuarda : {}) };
+        hMap[guarda] = { login, refeicao };
+
+        const record = {
+          id: targetId,
+          tipoEquipe: 'REVEZAMENTO',
+          guarda,
+          membros: [c1.matricula, c2.matricula, c3.matricula],
+          matriculaElet1: c2.matricula,
+          nomeElet1: displayColabName(c2),
+          matriculaElet2: c1.matricula,
+          nomeElet2: displayColabName(c1),
+          auto: autoInput ? (vt ? vt.auto : autoInput) : (prev ? prev.auto || '' : ''),
+          tipo: autoInput ? (vt ? vt.tipo : '') : (prev ? prev.tipo || '' : ''),
+          viaturaOfs: autoInput ? (vt ? vt.viaturaOfs : '') : (prev ? prev.viaturaOfs || '' : ''),
+          telefone: autoInput ? (vt ? vt.telefone : '') : (prev ? prev.telefone || '' : ''),
+          kitMd: prev ? prev.kitMd || '' : '',
+          infoGuarda: (prev && prev.infoGuarda) || `REVEZAMENTO 4x2 ${guarda} (${login})`,
+          horariosPorGuarda: hMap,
+        };
+
+        const finalIdx = db.duplasPadrao.findIndex((d) => d.id === targetId);
+        if (finalIdx >= 0) db.duplasPadrao[finalIdx] = record;
+        else db.duplasPadrao.push(record);
+
+        if (Array.isArray(db.config.horariosLogin) && !db.config.horariosLogin.includes(login)) {
+          db.config.horariosLogin.push(login);
+        }
+
+        const curDayKey = getDayKey(selectedDate, selectedGuarda);
+        const curDaySaved = Boolean(db.escalasDiarias && db.escalasDiarias[curDayKey]);
+        let syncedSavedDay = false;
+        if (!isDirty) loadCurrentDay();
+        if (curDaySaved && selectedGuarda === guarda) {
+          const matchingNew = getMissingScheduledDuplaRows(selectedDate, selectedGuarda, currentRows).filter(
+            (r) => newMats.has(r.matriculaElet1) || newMats.has(r.matriculaElet2)
+          );
+          if (matchingNew.length > 0 && insertRowsIntoCurrentSheet(matchingNew) > 0) {
+            db.escalasDiarias[curDayKey].rows = currentRows.map((r) => ({ ...r, data: selectedDate, guarda: selectedGuarda }));
+            db.escalasDiarias[curDayKey].salvoEm = new Date().toISOString();
+            syncedSavedDay = true;
+          }
+        }
+
+        resetRevezamentoForm();
+        if (syncedSavedDay) persistDb(true, { dayKey: curDayKey });
+        else schedulePersist();
+        refreshDatalists();
+        renderRevezamentoModalList();
+        updateGuardaCountsAndBanner();
+        renderApresentacaoTable();
+        renderAvailableChips();
+        renderColaboradoresTable();
+        renderDuplasTable();
+        showToast(prev ? 'Revezamento 3x atualizado!' : `Revezamento 3x (${guarda} ${login}) cadastrado!`);
+      });
+    }
+
+    const modalRev = document.getElementById('modalRevezamento');
+    if (modalRev) {
+      modalRev.addEventListener('click', (e) => {
+        const btnEdit = e.target.closest('[data-edit-rev]');
+        if (btnEdit) {
+          const id = btnEdit.getAttribute('data-edit-rev');
+          const d = db.duplasPadrao.find((x) => x.id === id);
+          if (d) {
+            loadRevezamentoIntoForm(d);
+            showToast('Revezamento carregado acima — altere o que precisar e clique em "Atualizar Revezamento".');
+          }
+          return;
+        }
+        const btnRem = e.target.closest('[data-remove-rev]');
+        if (btnRem) {
+          const id = btnRem.getAttribute('data-remove-rev');
+          removeRevezamentoById(id);
+        }
+      });
+    }
 
     const btnModal24h = document.getElementById('btnModal24h');
     if (btnModal24h) {
@@ -3453,9 +3822,16 @@
       const idx = db.duplasPadrao.findIndex((d) => d.id === id);
       if (idx < 0) return;
 
+      const targetDupla = db.duplasPadrao[idx];
+      const isRev = Array.isArray(targetDupla.membros) && targetDupla.membros.length >= 3;
       if (btn.dataset.duplaAction === 'edit') {
-        openDuplaModal(db.duplasPadrao[idx]);
+        if (isRev) openRevezamentoModal(targetDupla);
+        else openDuplaModal(targetDupla);
       } else if (btn.dataset.duplaAction === 'delete') {
+        if (isRev) {
+          removeRevezamentoById(targetDupla.id);
+          return;
+        }
         if (!confirm('Remover esta dupla padrão?')) return;
         db.duplasPadrao.splice(idx, 1);
         schedulePersist();

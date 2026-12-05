@@ -357,8 +357,17 @@ body {
   color: #ffffff;
 }
 
+.btn-revezamento {
+  background: #b45309;
+  color: #ffffff;
+}
+
 .modal-header-24h {
   background: linear-gradient(135deg, #312e81 0%, #4f46e5 100%);
+}
+
+.modal-header-revezamento {
+  background: linear-gradient(135deg, #78350f 0%, #b45309 100%);
 }
 
 .escala24h-preview {
@@ -1222,30 +1231,37 @@ body {
 }
 
 #modal24h .field,
+#modalRevezamento .field,
 #modalSegSex .field {
   margin-bottom: 4px;
 }
 #modal24h .field input,
 #modal24h .field select,
+#modalRevezamento .field input,
+#modalRevezamento .field select,
 #modalSegSex .field input,
 #modalSegSex .field select {
   padding: 5px 8px;
   font-size: 12.5px;
 }
 #modal24h .divider,
+#modalRevezamento .divider,
 #modalSegSex .divider {
   margin: 10px 0;
 }
 #modal24h .mb-12,
+#modalRevezamento .mb-12,
 #modalSegSex .mb-12 {
   margin-bottom: 8px;
   font-size: 12px;
 }
 #modal24h .segsex-form,
+#modalRevezamento .segsex-form,
 #modalSegSex .segsex-form {
   padding: 9px 11px;
 }
-#modal24h .escala24h-list {
+#modal24h .escala24h-list,
+#modalRevezamento .escala24h-list {
   max-height: 155px;
 }
 
