@@ -2744,6 +2744,8 @@
     }).join('');
 
     document.getElementById('cfgLinhasVazias').value = (db.config && db.config.linhasVaziasPadrao) || 13;
+    const emailEl = document.getElementById('cfgEmailTrocas');
+    if (emailEl) emailEl.value = (db.config && db.config.emailTrocas) || '';
   }
 
   function renderAllTabs() {
@@ -4458,6 +4460,8 @@
         };
       });
       db.config.linhasVaziasPadrao = Math.max(1, Math.min(50, Number(document.getElementById('cfgLinhasVazias').value) || 13));
+      const emailEl = document.getElementById('cfgEmailTrocas');
+      if (emailEl) db.config.emailTrocas = emailEl.value.trim();
       await persistDb(false);
     });
 

@@ -1,0 +1,808 @@
+'use strict';
+
+(() => {
+  const DAYS_FULL = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+  const LAST_MAT_KEY = 'controle_turmas_portal_mat_v1';
+
+  const CYCLE_4X2_MT = [
+    { works: true,  guarda: 'MANHÃ', code: 'M', short: 'MANHÃ 1/4' },
+    { works: true,  guarda: 'MANHÃ', code: 'M', short: 'MANHÃ 2/4' },
+    { works: true,  guarda: 'MANHÃ', code: 'M', short: 'MANHÃ 3/4' },
+    { works: true,  guarda: 'MANHÃ', code: 'M', short: 'MANHÃ 4/4' },
+    { works: false, guarda: null,    code: 'F', short: 'FOLGA 1/2' },
+    { works: false, guarda: null,    code: 'F', short: 'FOLGA 2/2' },
+    { works: true,  guarda: 'TARDE', code: 'T', short: 'TARDE 1/4' },
+    { works: true,  guarda: 'TARDE', code: 'T', short: 'TARDE 2/4' },
+    { works: true,  guarda: 'TARDE', code: 'T', short: 'TARDE 3/4' },
+    { works: true,  guarda: 'TARDE', code: 'T', short: 'TARDE 4/4' },
+    { works: false, guarda: null,    code: 'F', short: 'FOLGA 1/2' },
+    { works: false, guarda: null,    code: 'F', short: 'FOLGA 2/2' },
+  ];
+
+  const CYCLE_4X2_MTN = [
+    ...CYCLE_4X2_MT,
+    { works: true,  guarda: 'NOITE', code: 'N', short: 'NOITE 1/4' },
+    { works: true,  guarda: 'NOITE', code: 'N', short: 'NOITE 2/4' },
+    { works: true,  guarda: 'NOITE', code: 'N', short: 'NOITE 3/4' },
+    { works: true,  guarda: 'NOITE', code: 'N', short: 'NOITE 4/4' },
+    { works: false, guarda: null,    code: 'F', short: 'FOLGA 1/2' },
+    { works: false, guarda: null,    code: 'F', short: 'FOLGA 2/2' },
+  ];
+
+  const CYCLE_4X2_24H = [
+    { works: true,  guarda: 'MANHÃ', code: 'M', short: 'MANHÃ 1/4' },
+    { works: true,  guarda: 'MANHÃ', code: 'M', short: 'MANHÃ 2/4' },
+    { works: true,  guarda: 'MANHÃ', code: 'M', short: 'MANHÃ 3/4' },
+    { works: true,  guarda: 'MANHÃ', code: 'M', short: 'MANHÃ 4/4' },
+    { works: false, guarda: null,    code: 'F', short: 'FOLGA 1/2' },
+    { works: false, guarda: null,    code: 'F', short: 'FOLGA 2/2' },
+    { works: true,  guarda: 'NOITE', code: 'N', short: 'NOITE 1/4' },
+    { works: true,  guarda: 'NOITE', code: 'N', short: 'NOITE 2/4' },
+    { works: true,  guarda: 'NOITE', code: 'N', short: 'NOITE 3/4' },
+    { works: true,  guarda: 'NOITE', code: 'N', short: 'NOITE 4/4' },
+    { works: false, guarda: null,    code: 'F', short: 'FOLGA 1/2' },
+    { works: false, guarda: null,    code: 'F', short: 'FOLGA 2/2' },
+    { works: true,  guarda: 'TARDE', code: 'T', short: 'TARDE 1/4' },
+    { works: true,  guarda: 'TARDE', code: 'T', short: 'TARDE 2/4' },
+    { works: true,  guarda: 'TARDE', code: 'T', short: 'TARDE 3/4' },
+    { works: true,  guarda: 'TARDE', code: 'T', short: 'TARDE 4/4' },
+    { works: false, guarda: null,    code: 'F', short: 'FOLGA 1/2' },
+    { works: false, guarda: null,    code: 'F', short: 'FOLGA 2/2' },
+  ];
+
+  function getCycle4x2Fixo(guarda) {
+    const g = guarda || 'MANHÃ';
+    const code = g === 'TARDE' ? 'T' : g === 'NOITE' ? 'N' : 'M';
+    return [
+      { works: true,  guarda: g,    code, short: `${g} 1/4` },
+      { works: true,  guarda: g,    code, short: `${g} 2/4` },
+      { works: true,  guarda: g,    code, short: `${g} 3/4` },
+      { works: true,  guarda: g,    code, short: `${g} 4/4` },
+      { works: false, guarda: null, code: 'F', short: 'FOLGA 1/2' },
+      { works: false, guarda: null, code: 'F', short: 'FOLGA 2/2' },
+    ];
+  }
+
+  let db = null;
+  let activeColab = null;
+  let daysToShow = 15;
+  let todayIso = getLocalTodayIso();
+
+  function getLocalTodayIso() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function parseIsoDate(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d, 12, 0, 0);
+  }
+
+  function addDaysIso(iso, delta) {
+    const dt = parseIsoDate(iso);
+    dt.setDate(dt.getDate() + delta);
+    const y = dt.getFullYear();
+    const m = String(dt.getMonth() + 1).padStart(2, '0');
+    const d = String(dt.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function formatDateBr(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || '';
+    const [y, m, d] = iso.split('-');
+    return `${d}/${m}/${y}`;
+  }
+
+  function getWeekdayName(iso) {
+    return DAYS_FULL[parseIsoDate(iso).getDay()];
+  }
+
+  function diffDaysIso(dateA, dateB) {
+    const [ay, am, ad] = dateA.split('-').map(Number);
+    const [by, bm, bd] = dateB.split('-').map(Number);
+    return Math.round((Date.UTC(ay, am - 1, ad) - Date.UTC(by, bm - 1, bd)) / 86400000);
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function displayColabName(colab) {
+    return colab.apelido && colab.apelido.trim() ? colab.apelido.trim().toUpperCase() : colab.nome;
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+  }
+
+  function getShiftTimeRange(guarda, loginPadrao) {
+    if (loginPadrao === '07:00') return '07:00 às 16:00';
+    if (loginPadrao === '22:30') return '22:30 às 07:30';
+    if (guarda === 'MANHÃ') return '06:00 às 15:00';
+    if (guarda === 'TARDE') return '14:00 às 23:00';
+    if (guarda === 'NOITE') return '22:00 às 07:00';
+    return '';
+  }
+
+  function getColaboradorShift(colab, dateIso) {
+    if (!colab || colab.ativo === false) {
+      return { works: false, guarda: null, code: 'A', reason: 'INATIVO', short: 'INATIVO', faixa: '' };
+    }
+    if (colab.status === 'AFASTADO') {
+      return { works: false, guarda: null, code: 'A', reason: 'AFASTADO', short: 'AFASTADO', faixa: '' };
+    }
+    if (colab.status === 'FERIAS') {
+      if (!colab.feriasInicio || !colab.feriasFim || (dateIso >= colab.feriasInicio && dateIso <= colab.feriasFim)) {
+        return { works: false, guarda: null, code: 'A', reason: 'FÉRIAS', short: 'FÉRIAS', faixa: '' };
+      }
+    }
+    if (!colab.escalaDefinida) {
+      return { works: false, guarda: null, code: 'P', reason: 'AGUARDANDO', short: 'Escala não definida', faixa: '' };
+    }
+
+    const esc = colab.escala || { tipo: '4X2_MT', dataBase: dateIso, offset: 0 };
+    const tipo = esc.tipo || '4X2_MT';
+
+    if (tipo === 'SEG_SEX_07' || tipo === 'SEG_SEX_14') {
+      const dow = parseIsoDate(dateIso).getDay();
+      const is14 = tipo === 'SEG_SEX_14';
+      if (dow >= 1 && dow <= 5) {
+        const g = is14 ? 'TARDE' : 'MANHÃ';
+        const login = is14 ? '14:00' : '07:00';
+        return {
+          works: true,
+          guarda: g,
+          code: is14 ? 'T' : 'M',
+          loginPadrao: login,
+          faixa: getShiftTimeRange(g, login),
+          reason: g,
+          short: is14 ? 'TARDE (Seg–Sex)' : 'MANHÃ (Seg–Sex)',
+        };
+      }
+      return { works: false, guarda: null, code: 'F', reason: 'FOLGA', short: 'FOLGA (FDS)', faixa: '' };
+    }
+
+    if (tipo === '4X2_MT' || tipo === '4X2_24H' || tipo === '4X2_MTN' || tipo === '4X2_FIXO') {
+      const cycle =
+        tipo === '4X2_MT'
+          ? CYCLE_4X2_MT
+          : tipo === '4X2_24H'
+            ? CYCLE_4X2_24H
+            : tipo === '4X2_MTN'
+              ? CYCLE_4X2_MTN
+              : getCycle4x2Fixo(colab.guarda);
+      const base = esc.dataBase || dateIso;
+      const offset = Number(esc.offset) || 0;
+      const diff = diffDaysIso(dateIso, base);
+      const pos = (((diff + offset) % cycle.length) + cycle.length) % cycle.length;
+      const step = cycle[pos];
+      const loginPadrao = esc.loginPadrao || '';
+      return {
+        works: step.works,
+        guarda: step.guarda,
+        code: step.code,
+        loginPadrao,
+        faixa: step.works ? getShiftTimeRange(step.guarda, loginPadrao) : '',
+        reason: step.works ? step.guarda : 'FOLGA',
+        short: step.short,
+      };
+    }
+
+    const fixedGuarda = colab.guarda || 'MANHÃ';
+    const fixedCode = fixedGuarda === 'TARDE' ? 'T' : fixedGuarda === 'NOITE' ? 'N' : 'M';
+    if (tipo === 'CICLO') {
+      const trab = Math.max(1, Number(esc.diasTrabalho) || 4);
+      const folg = Math.max(0, Number(esc.diasFolga) || 2);
+      const total = trab + folg;
+      const diff = diffDaysIso(dateIso, esc.dataBase || dateIso);
+      const mod = ((diff % total) + total) % total;
+      if (mod < trab) {
+        return { works: true, guarda: fixedGuarda, code: fixedCode, faixa: getShiftTimeRange(fixedGuarda, ''), reason: fixedGuarda, short: `${fixedGuarda} ${mod + 1}/${trab}` };
+      }
+      return { works: false, guarda: null, code: 'F', reason: 'FOLGA', short: 'FOLGA', faixa: '' };
+    }
+
+    const dow = parseIsoDate(dateIso).getDay();
+    const dias = Array.isArray(esc.diasSemana) ? esc.diasSemana : [];
+    if (dias.includes(dow)) {
+      return { works: true, guarda: fixedGuarda, code: fixedCode, faixa: getShiftTimeRange(fixedGuarda, ''), reason: fixedGuarda, short: fixedGuarda };
+    }
+    return { works: false, guarda: null, code: 'F', reason: 'FOLGA', short: 'FOLGA', faixa: '' };
+  }
+
+  function findPartnerOnDate(colab, dateIso, guarda) {
+    if (!db || !Array.isArray(db.duplasPadrao) || !colab) return null;
+    for (let i = 0; i < db.duplasPadrao.length; i++) {
+      const d = db.duplasPadrao[i];
+      if (Array.isArray(d.membros) && d.membros.length >= 3) {
+        if (d.ativa === false) continue;
+        if (!d.membros.includes(colab.matricula)) continue;
+        const other = d.membros
+          .filter((m) => m !== colab.matricula)
+          .map((m) => db.colaboradores.find((c) => c.matricula === m))
+          .find((c) => {
+            if (!c) return false;
+            const sh = getColaboradorShift(c, dateIso);
+            return sh.works && sh.guarda === guarda;
+          });
+        return {
+          partnerName: other ? displayColabName(other) : '',
+          auto: d.auto || '',
+          viaturaOfs: d.viaturaOfs || '',
+        };
+      }
+      if (d.matriculaElet1 === colab.matricula || d.matriculaElet2 === colab.matricula) {
+        if (d.matriculaElet2 === 'UMPLA') {
+          return { partnerName: 'UMPLA (Individual)', auto: d.auto || '', viaturaOfs: d.viaturaOfs || '' };
+        }
+        const otherMat = d.matriculaElet1 === colab.matricula ? d.matriculaElet2 : d.matriculaElet1;
+        const other = otherMat ? db.colaboradores.find((c) => c.matricula === otherMat) : null;
+        return {
+          partnerName: other ? displayColabName(other) : '',
+          auto: d.auto || '',
+          viaturaOfs: d.viaturaOfs || '',
+        };
+      }
+    }
+    return null;
+  }
+
+  function findColaborador(inputVal) {
+    if (!inputVal || !db) return null;
+    const raw = String(inputVal).trim().toUpperCase();
+    if (!raw) return null;
+
+    const parenMatch = raw.match(/\((\d+)\)\s*$/);
+    if (parenMatch) {
+      const byMat = db.colaboradores.find((c) => c.matricula === parenMatch[1]);
+      if (byMat) return byMat;
+    }
+
+    let found = db.colaboradores.find((c) => c.matricula.toUpperCase() === raw);
+    if (found) return found;
+
+    found = db.colaboradores.find(
+      (c) => c.nome.toUpperCase() === raw || (c.apelido && c.apelido.toUpperCase() === raw)
+    );
+    if (found) return found;
+
+    const matches = db.colaboradores.filter(
+      (c) =>
+        c.nome.toUpperCase().includes(raw) ||
+        (c.apelido && c.apelido.toUpperCase().includes(raw)) ||
+        c.matricula.includes(raw)
+    );
+    if (matches.length === 1) return matches[0];
+    return null;
+  }
+
+  function getEscalaLabel(colab) {
+    const tipo = (colab && colab.escala && colab.escala.tipo) || '';
+    if (tipo === '4X2_24H') return 'Escala 4x2 (24h — Manhã / Madrugada / Tarde)';
+    if (tipo === '4X2_MT') return 'Escala 4x2 (16h — Manhã / Tarde)';
+    if (tipo === '4X2_FIXO') return `Escala 4x2 Fixo (${colab.guarda || 'NOITE'})`;
+    if (tipo === 'SEG_SEX_07') return 'Segunda a Sexta (07:00 às 16:00)';
+    if (tipo === 'SEG_SEX_14') return 'Segunda a Sexta (14:00 às 23:00)';
+    return 'Escala 4x2';
+  }
+
+  function buildBeachSvg() {
+    return `
+      <svg viewBox="0 0 300 175" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bonequinho na praia tomando água de coco">
+        <defs>
+          <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#7dd3fc"/>
+            <stop offset="100%" stop-color="#e0f2fe"/>
+          </linearGradient>
+          <linearGradient id="seaG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#0284c7"/>
+            <stop offset="100%" stop-color="#38bdf8"/>
+          </linearGradient>
+          <linearGradient id="sandG" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#fde68a"/>
+            <stop offset="100%" stop-color="#f59e0b"/>
+          </linearGradient>
+        </defs>
+
+        <!-- Sky -->
+        <rect x="0" y="0" width="300" height="115" rx="14" fill="url(#skyG)"/>
+
+        <!-- Soft clouds -->
+        <g fill="#ffffff" opacity="0.82">
+          <ellipse cx="95" cy="34" rx="22" ry="9"/>
+          <ellipse cx="110" cy="30" rx="16" ry="8"/>
+          <ellipse cx="190" cy="48" rx="18" ry="7"/>
+        </g>
+
+        <!-- Sun -->
+        <g class="anim-sun">
+          <circle cx="248" cy="42" r="24" fill="#fde047" opacity="0.35"/>
+          <circle cx="248" cy="42" r="16" fill="#facc15"/>
+        </g>
+
+        <!-- Ocean -->
+        <rect x="0" y="96" width="300" height="32" fill="url(#seaG)"/>
+        <path class="anim-wave" d="M-10 108 Q15 102 40 108 T90 108 T140 108 T190 108 T240 108 T310 108" fill="none" stroke="#bae6fd" stroke-width="2.5" stroke-linecap="round"/>
+        <path class="anim-wave" d="M-10 118 Q20 113 50 118 T110 118 T170 118 T230 118 T310 118" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.7" stroke-linecap="round"/>
+
+        <!-- Sandy beach -->
+        <path d="M0 124 Q150 112 300 126 L300 175 L0 175 Z" fill="url(#sandG)"/>
+
+        <!-- Palm tree (left) -->
+        <g class="anim-palm">
+          <path d="M54 148 Q42 106 56 64" fill="none" stroke="#92400e" stroke-width="9" stroke-linecap="round"/>
+          <path d="M54 148 Q42 106 56 64" fill="none" stroke="#b45309" stroke-width="4" stroke-dasharray="4 5" stroke-linecap="round"/>
+          <path d="M56 64 Q26 52 14 70 Q34 65 56 64 Z" fill="#15803d"/>
+          <path d="M56 64 Q36 36 16 42 Q38 49 56 64 Z" fill="#16a34a"/>
+          <path d="M56 64 Q68 34 94 42 Q72 52 56 64 Z" fill="#22c55e"/>
+          <path d="M56 64 Q86 52 104 72 Q78 65 56 64 Z" fill="#15803d"/>
+          <circle cx="51" cy="70" r="4.5" fill="#78350f"/>
+          <circle cx="60" cy="72" r="4.5" fill="#92400e"/>
+        </g>
+
+        <!-- Beach Umbrella (behind chair) -->
+        <line x1="214" y1="68" x2="206" y2="146" stroke="#64748b" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M162 84 Q214 42 266 84 Z" fill="#ef4444"/>
+        <path d="M184 84 Q214 48 244 84 Z" fill="#ffffff"/>
+        <path d="M202 84 Q214 52 226 84 Z" fill="#009a93"/>
+
+        <!-- Lounge chair -->
+        <line x1="126" y1="142" x2="118" y2="156" stroke="#475569" stroke-width="3" stroke-linecap="round"/>
+        <line x1="184" y1="142" x2="192" y2="156" stroke="#475569" stroke-width="3" stroke-linecap="round"/>
+        <path d="M116 122 L144 140 L196 140" fill="none" stroke="#009a93" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M118 122 L144 139 L194 139" fill="none" stroke="#ffffff" stroke-width="2" stroke-dasharray="6 5" stroke-linecap="round"/>
+
+        <!-- Relaxing character -->
+        <!-- Legs & shorts -->
+        <path d="M150 132 L188 132" stroke="#f59e0b" stroke-width="7" stroke-linecap="round"/>
+        <path d="M168 132 L195 130" stroke="#fbbf24" stroke-width="5.5" stroke-linecap="round"/>
+        <rect x="145" y="126" width="22" height="10" rx="4" fill="#2563eb"/>
+        <!-- Torso -->
+        <path d="M129 114 L149 131" stroke="#009a93" stroke-width="11" stroke-linecap="round"/>
+        <!-- Head -->
+        <circle cx="127" cy="101" r="11" fill="#fde0c2" stroke="#d97706" stroke-width="1"/>
+        <!-- Sunglasses -->
+        <rect x="122" y="97" width="7" height="4.5" rx="1.5" fill="#0f172a"/>
+        <rect x="131" y="97" width="7" height="4.5" rx="1.5" fill="#0f172a"/>
+        <line x1="129" y1="99" x2="131" y2="99" stroke="#0f172a" stroke-width="1.4"/>
+        <!-- Happy smile -->
+        <path d="M126 105 Q130 109 134 105" fill="none" stroke="#92400e" stroke-width="1.6" stroke-linecap="round"/>
+        <!-- Arm holding coconut -->
+        <path d="M137 118 L154 114" stroke="#fde0c2" stroke-width="4.5" stroke-linecap="round"/>
+
+        <!-- Green Coconut with straw (água de coco!) -->
+        <circle cx="158" cy="112" r="7.5" fill="#16a34a" stroke="#14532d" stroke-width="1.2"/>
+        <ellipse cx="158" cy="106.5" rx="4.5" ry="1.8" fill="#fef9c3"/>
+        <path d="M158 106 L154 96 L146 95" fill="none" stroke="#f43f5e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+
+        <!-- Little flip-flops on sand -->
+        <ellipse cx="136" cy="159" rx="7" ry="3" fill="#009a93"/>
+        <ellipse cx="154" cy="161" rx="7" ry="3" fill="#009a93"/>
+      </svg>`;
+  }
+
+  function findNextWorkDay(colab, fromIso) {
+    for (let i = 1; i <= 30; i++) {
+      const dIso = addDaysIso(fromIso, i);
+      const sh = getColaboradorShift(colab, dIso);
+      if (sh.works) return { dateIso: dIso, sh };
+    }
+    return null;
+  }
+
+  function renderHeroToday(colab) {
+    const hero = document.getElementById('heroTodayCard');
+    const sh = getColaboradorShift(colab, todayIso);
+    const weekday = getWeekdayName(todayIso);
+    const dateBr = formatDateBr(todayIso);
+
+    if (!sh.works && sh.reason === 'FOLGA') {
+      const nextWork = findNextWorkDay(colab, todayIso);
+      const nextText = nextWork
+        ? `Próximo plantão: <strong>${getWeekdayName(nextWork.dateIso)}, ${formatDateBr(nextWork.dateIso)}</strong> — <strong>${escapeHtml(nextWork.sh.guarda)}</strong> (${escapeHtml(nextWork.sh.faixa)})`
+        : 'Sem próximo plantão previsto nos próximos 30 dias.';
+
+      hero.className = 'hero-card theme-folga';
+      hero.innerHTML = `
+        <div class="folga-pill">🏖️ ${escapeHtml(weekday)}, ${escapeHtml(dateBr)} • ${escapeHtml(sh.short)}</div>
+        <div class="beach-scene-wrap">${buildBeachSvg()}</div>
+        <h2>Você está de folga. Aproveite seu dia.</h2>
+        <div class="hero-next-shift">${nextText}</div>
+      `;
+      return;
+    }
+
+    if (!sh.works) {
+      hero.className = 'hero-card theme-away';
+      hero.innerHTML = `
+        <div class="hero-kicker">${escapeHtml(weekday)}, ${escapeHtml(dateBr)}</div>
+        <h2 class="hero-shift-title">${escapeHtml(sh.short)}</h2>
+        <p style="margin:6px 0 0;font-size:13px;">Consulte a gestão caso precise atualizar sua escala.</p>
+      `;
+      return;
+    }
+
+    const themeCls = sh.guarda === 'MANHÃ' ? 'theme-manha' : sh.guarda === 'TARDE' ? 'theme-tarde' : 'theme-noite';
+    const icon = sh.guarda === 'MANHÃ' ? '☀️' : sh.guarda === 'TARDE' ? '🌇' : '🌙';
+    const partnerInfo = findPartnerOnDate(colab, todayIso, sh.guarda);
+
+    hero.className = `hero-card ${themeCls}`;
+    hero.innerHTML = `
+      <div class="hero-work-grid">
+        <div>
+          <div class="hero-kicker">HOJE • ${escapeHtml(weekday)}, ${escapeHtml(dateBr)}</div>
+          <h2 class="hero-shift-title">${icon} Plantão: ${escapeHtml(sh.guarda)} <small style="font-size:13px;opacity:0.85;">(${escapeHtml(sh.short)})</small></h2>
+          <div class="hero-time-big">🕒 Horário: ${escapeHtml(sh.faixa)}</div>
+          <div class="hero-meta-row">
+            ${partnerInfo && partnerInfo.partnerName ? `<span>🤝 Dupla: <strong>${escapeHtml(partnerInfo.partnerName)}</strong></span>` : ''}
+            ${partnerInfo && partnerInfo.auto ? `<span>🚐 Auto: <strong>${escapeHtml(partnerInfo.auto)}</strong></span>` : ''}
+          </div>
+        </div>
+        <div>
+          <button type="button" class="btn btn-swap" data-open-swap-date="${escapeHtml(todayIso)}">🔄 Solicitar Troca</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderScheduleList(colab) {
+    const container = document.getElementById('dayList');
+    const rows = [];
+
+    for (let i = 0; i < daysToShow; i++) {
+      const dIso = addDaysIso(todayIso, i);
+      const sh = getColaboradorShift(colab, dIso);
+      const weekday = getWeekdayName(dIso);
+      const dateBr = formatDateBr(dIso);
+      const isToday = i === 0;
+
+      const tagCls =
+        sh.guarda === 'MANHÃ'
+          ? 'tag-m'
+          : sh.guarda === 'TARDE'
+            ? 'tag-t'
+            : sh.guarda === 'NOITE'
+              ? 'tag-n'
+              : sh.reason === 'FOLGA'
+                ? 'tag-f'
+                : 'tag-a';
+
+      const icon =
+        sh.guarda === 'MANHÃ'
+          ? '☀️'
+          : sh.guarda === 'TARDE'
+            ? '🌇'
+            : sh.guarda === 'NOITE'
+              ? '🌙'
+              : sh.reason === 'FOLGA'
+                ? '🏖️'
+                : 'ℹ️';
+
+      const partnerInfo = sh.works ? findPartnerOnDate(colab, dIso, sh.guarda) : null;
+      const subText = sh.works
+        ? `🕒 ${sh.faixa}${partnerInfo && partnerInfo.partnerName ? ` • 🤝 ${partnerInfo.partnerName}` : ''}`
+        : sh.reason === 'FOLGA'
+          ? 'Dia de descanso'
+          : sh.short;
+
+      rows.push(`
+        <div class="day-row ${isToday ? 'is-today' : ''} ${!sh.works ? 'is-off' : ''}">
+          <div class="day-date-col">
+            <strong>${escapeHtml(dateBr)}${isToday ? '<span class="today-chip">HOJE</span>' : ''}</strong>
+            <span>${escapeHtml(weekday)}</span>
+          </div>
+          <div class="day-shift-col">
+            <span class="shift-tag ${tagCls}">${icon} ${escapeHtml(sh.short)}</span>
+            <span class="day-sub">${escapeHtml(subText)}</span>
+          </div>
+          <div>
+            ${
+              sh.works
+                ? `<button type="button" class="btn btn-outline btn-sm" data-open-swap-date="${escapeHtml(dIso)}">🔄 Trocar</button>`
+                : ''
+            }
+          </div>
+        </div>
+      `);
+    }
+
+    container.innerHTML = rows.join('');
+  }
+
+  function renderColabPortal(colab) {
+    activeColab = colab;
+    todayIso = getLocalTodayIso();
+    try {
+      localStorage.setItem(LAST_MAT_KEY, colab.matricula);
+    } catch (e) {
+      // ignore
+    }
+
+    document.getElementById('lookupSection').style.display = 'none';
+    document.getElementById('portalContent').style.display = 'block';
+    document.getElementById('btnSwitchUser').style.display = 'inline-flex';
+
+    document.getElementById('colabNomeTitle').textContent = colab.nome;
+    document.getElementById('colabInfoSub').textContent = `Matrícula: ${colab.matricula} • ${getEscalaLabel(colab)}`;
+
+    renderHeroToday(colab);
+    renderScheduleList(colab);
+  }
+
+  function updateSwapModalTargetList() {
+    if (!db || !activeColab) return;
+    const tipo = (document.querySelector('input[name="swapTipo"]:checked') || {}).value || 'DUPLA';
+    const dataOrigem = document.getElementById('swapDataOrigem').value || todayIso;
+    const sh = getColaboradorShift(activeColab, dataOrigem);
+    const partnerInfo = sh.works ? findPartnerOnDate(activeColab, dataOrigem, sh.guarda) : null;
+
+    const noteEl = document.getElementById('swapPartnerNote');
+    const lblEl = document.getElementById('swapAlvoLabel');
+    const dl = document.getElementById('listSwapTargets');
+
+    if (tipo === 'DUPLA') {
+      lblEl.textContent = 'Com qual dupla deseja trocar? *';
+      if (partnerInfo && partnerInfo.partnerName) {
+        noteEl.style.display = 'block';
+        noteEl.innerHTML = `👥 Sua dupla neste dia: <strong>${escapeHtml(displayColabName(activeColab))} + ${escapeHtml(partnerInfo.partnerName)}</strong>.`;
+      } else {
+        noteEl.style.display = 'block';
+        noteEl.innerHTML = `👥 Troca de dupla selecionada — informe abaixo a dupla com quem vocês vão trocar.`;
+      }
+
+      const opts = [];
+      (db.duplasPadrao || []).forEach((d) => {
+        if (d.matriculaElet1 === activeColab.matricula || d.matriculaElet2 === activeColab.matricula) return;
+        if (Array.isArray(d.membros) && d.membros.includes(activeColab.matricula)) return;
+        const n1 = d.nomeElet1 || d.matriculaElet1;
+        const n2 = d.matriculaElet2 === 'UMPLA' ? 'UMPLA' : d.nomeElet2 || '';
+        const val = n2 ? `${n1} + ${n2}` : n1;
+        if (val) opts.push(`<option value="${escapeHtml(val)}"></option>`);
+      });
+      (db.colaboradores || []).forEach((c) => {
+        if (c.matricula === activeColab.matricula) return;
+        opts.push(`<option value="${escapeHtml(displayColabName(c))} (${escapeHtml(c.matricula)})"></option>`);
+      });
+      dl.innerHTML = opts.join('');
+    } else {
+      lblEl.textContent = 'Com qual colaborador deseja trocar? *';
+      noteEl.style.display = 'none';
+      dl.innerHTML = (db.colaboradores || [])
+        .filter((c) => c.matricula !== activeColab.matricula)
+        .map((c) => `<option value="${escapeHtml(displayColabName(c))} (${escapeHtml(c.matricula)})"></option>`)
+        .join('');
+    }
+  }
+
+  function openSwapModal(prefillDateIso) {
+    if (!activeColab) return;
+    document.getElementById('formTroca').reset();
+    document.getElementById('formTroca').style.display = 'block';
+    document.getElementById('swapSuccessState').style.display = 'none';
+    document.getElementById('swapFooterForm').style.display = 'flex';
+    document.getElementById('swapFooterSuccess').style.display = 'none';
+
+    const defaultOrigin = prefillDateIso || (findNextWorkDay(activeColab, addDaysIso(todayIso, -1)) || { dateIso: todayIso }).dateIso;
+    document.getElementById('swapDataOrigem').value = defaultOrigin;
+    document.getElementById('swapDataDestino').value = addDaysIso(defaultOrigin, 1);
+    updateSwapModalTargetList();
+    document.getElementById('modalTroca').style.display = 'flex';
+  }
+
+  function closeSwapModal() {
+    document.getElementById('modalTroca').style.display = 'none';
+  }
+
+  async function saveSwapRequestToFirebase(payload) {
+    try {
+      if (!window.firebase || !window.firebase.apps || window.firebase.apps.length === 0) return false;
+      const fs = window.firebase.apps[0].firestore();
+      const docRef = fs.collection('controle_turmas').doc('solicitacoes_troca');
+      const snap = await docRef.get();
+      const prevList = snap.exists && Array.isArray(snap.data().itens) ? snap.data().itens : [];
+      const updated = [...prevList, payload].slice(-200);
+      await docRef.set({ atualizadoEm: new Date().toISOString(), itens: updated });
+      return true;
+    } catch (err) {
+      console.error('Erro ao salvar solicitação no Firebase:', err);
+      return false;
+    }
+  }
+
+  async function sendSwapEmailIfConfigured(payload) {
+    const emailDestino = db && db.config && String(db.config.emailTrocas || '').trim();
+    if (!emailDestino) return { sent: false, configured: false };
+    try {
+      const resp = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(emailDestino)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({
+          _subject: `Solicitação de Troca (${payload.tipoLabel}) — ${payload.solicitanteNome}`,
+          _template: 'table',
+          Solicitante: `${payload.solicitanteNome} (${payload.solicitanteMatricula})`,
+          'Tipo de Troca': payload.tipoLabel,
+          'Parceiro da Dupla': payload.parceiro || '—',
+          'Data do Plantão Original': `${formatDateBr(payload.dataOrigem)} (${getWeekdayName(payload.dataOrigem)}) — ${payload.turnoOrigem}`,
+          'Data que vai Trabalhar no Lugar': `${formatDateBr(payload.dataDestino)} (${getWeekdayName(payload.dataDestino)})`,
+          'Trocar Com': payload.alvo,
+          'Contato do Solicitante': payload.contato || 'Não informado',
+          Observação: payload.observacao || '—',
+        }),
+      });
+      return { sent: resp.ok, configured: true };
+    } catch (err) {
+      console.error('Erro ao enviar e-mail da troca:', err);
+      return { sent: false, configured: true };
+    }
+  }
+
+  function populateAllColabsDatalist() {
+    if (!db || !Array.isArray(db.colaboradores)) return;
+    document.getElementById('listAllColabs').innerHTML = db.colaboradores
+      .map((c) => `<option value="${escapeHtml(c.matricula)}">${escapeHtml(c.nome)}</option>`)
+      .join('');
+  }
+
+  async function initData() {
+    const statusEl = document.getElementById('cloudStatusText');
+    const fb = window.TurmasFirebase;
+    if (fb && fb.isAvailable()) {
+      try {
+        const res = await fb.loadAll();
+        if (res.available && res.exists && res.data) {
+          db = res.data;
+          if (statusEl) statusEl.textContent = '☁️ Conectado à escala atualizada em tempo real';
+        }
+      } catch (err) {
+        console.error('Erro ao carregar Firebase:', err);
+      }
+    }
+    if (!db) {
+      db = JSON.parse(JSON.stringify(window.TURMAS_INITIAL_DB));
+      if (statusEl) statusEl.textContent = 'Base local carregada';
+    }
+
+    populateAllColabsDatalist();
+
+    // Check URL query (?mat=4008256) or remembered matrícula
+    const params = new URLSearchParams(window.location.search);
+    const urlMat = params.get('mat') || params.get('matricula');
+    const savedMat = urlMat || (function () {
+      try { return localStorage.getItem(LAST_MAT_KEY); } catch (e) { return ''; }
+    })();
+
+    if (savedMat) {
+      const col = findColaborador(savedMat);
+      if (col) renderColabPortal(col);
+    }
+  }
+
+  function initEvents() {
+    document.getElementById('formLookup').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const errEl = document.getElementById('lookupError');
+      errEl.style.display = 'none';
+      const val = document.getElementById('inputMatricula').value;
+      const col = findColaborador(val);
+      if (!col) {
+        errEl.textContent = 'Matrícula ou nome não encontrado. Confira os números e tente novamente.';
+        errEl.style.display = 'block';
+        return;
+      }
+      renderColabPortal(col);
+    });
+
+    document.getElementById('btnSwitchUser').addEventListener('click', () => {
+      activeColab = null;
+      try { localStorage.removeItem(LAST_MAT_KEY); } catch (e) {}
+      document.getElementById('portalContent').style.display = 'none';
+      document.getElementById('btnSwitchUser').style.display = 'none';
+      document.getElementById('lookupSection').style.display = 'block';
+      document.getElementById('inputMatricula').value = '';
+      document.getElementById('inputMatricula').focus();
+    });
+
+    document.getElementById('btnOpenSwapTop').addEventListener('click', () => openSwapModal(null));
+
+    document.getElementById('portalContent').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-open-swap-date]');
+      if (btn) {
+        openSwapModal(btn.getAttribute('data-open-swap-date'));
+      }
+    });
+
+    document.querySelectorAll('.range-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.range-pill').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        daysToShow = Number(btn.getAttribute('data-days')) || 15;
+        if (activeColab) renderScheduleList(activeColab);
+      });
+    });
+
+    document.querySelectorAll('input[name="swapTipo"]').forEach((r) => {
+      r.addEventListener('change', updateSwapModalTargetList);
+    });
+    document.getElementById('swapDataOrigem').addEventListener('change', updateSwapModalTargetList);
+
+    document.getElementById('btnCloseSwapX').addEventListener('click', closeSwapModal);
+    document.getElementById('btnCancelSwap').addEventListener('click', closeSwapModal);
+    document.getElementById('btnDoneSwap').addEventListener('click', closeSwapModal);
+    document.getElementById('modalTroca').addEventListener('click', (e) => {
+      if (e.target.id === 'modalTroca') closeSwapModal();
+    });
+
+    document.getElementById('formTroca').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!activeColab) return;
+      const btn = document.getElementById('btnSubmitSwap');
+      btn.disabled = true;
+      btn.textContent = 'Enviando...';
+
+      const tipo = (document.querySelector('input[name="swapTipo"]:checked') || {}).value || 'DUPLA';
+      const dataOrigem = document.getElementById('swapDataOrigem').value;
+      const dataDestino = document.getElementById('swapDataDestino').value;
+      const alvo = document.getElementById('swapAlvo').value.trim().toUpperCase();
+      const contato = document.getElementById('swapContato').value.trim();
+      const observacao = document.getElementById('swapObs').value.trim();
+
+      const shOrigem = getColaboradorShift(activeColab, dataOrigem);
+      const partnerInfo = shOrigem.works ? findPartnerOnDate(activeColab, dataOrigem, shOrigem.guarda) : null;
+
+      const payload = {
+        id: `troca-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        criadoEm: new Date().toISOString(),
+        status: 'EM_ANALISE',
+        solicitanteMatricula: activeColab.matricula,
+        solicitanteNome: activeColab.nome,
+        tipo,
+        tipoLabel: tipo === 'DUPLA' ? 'Troca com a Dupla' : 'Troca Individual (1 pessoa)',
+        parceiro: tipo === 'DUPLA' && partnerInfo ? partnerInfo.partnerName : '',
+        dataOrigem,
+        turnoOrigem: shOrigem.works ? `${shOrigem.guarda} (${shOrigem.faixa})` : shOrigem.short,
+        dataDestino,
+        alvo,
+        contato,
+        observacao,
+      };
+
+      await Promise.all([
+        saveSwapRequestToFirebase(payload),
+        sendSwapEmailIfConfigured(payload),
+      ]);
+
+      btn.disabled = false;
+      btn.textContent = '📨 Enviar Solicitação de Troca';
+
+      document.getElementById('formTroca').style.display = 'none';
+      document.getElementById('swapFooterForm').style.display = 'none';
+      document.getElementById('swapSuccessState').style.display = 'block';
+      document.getElementById('swapFooterSuccess').style.display = 'flex';
+
+      document.getElementById('swapSummaryCard').innerHTML = `
+        <div><strong>Colaborador:</strong> ${escapeHtml(payload.solicitanteNome)} (${escapeHtml(payload.solicitanteMatricula)})</div>
+        <div><strong>Modalidade:</strong> ${escapeHtml(payload.tipoLabel)}</div>
+        ${payload.parceiro ? `<div><strong>Parceiro:</strong> ${escapeHtml(payload.parceiro)}</div>` : ''}
+        <div><strong>Seu plantão:</strong> ${formatDateBr(payload.dataOrigem)} (${getWeekdayName(payload.dataOrigem)}) — ${escapeHtml(payload.turnoOrigem)}</div>
+        <div><strong>Data da troca:</strong> ${formatDateBr(payload.dataDestino)} (${getWeekdayName(payload.dataDestino)})</div>
+        <div><strong>Trocar com:</strong> ${escapeHtml(payload.alvo)}</div>
+      `;
+    });
+  }
+
+  initEvents();
+  initData();
+})();

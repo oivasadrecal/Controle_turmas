@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Minha Escala — Light</title>
+  <link rel="stylesheet" href="escala.css?v=20261205g" />
+</head>
+<body>
+  <header class="portal-topbar">
+    <div class="portal-brand">
+      <div class="light-logo" aria-label="Light">
+        <svg viewBox="0 0 40 40" width="32" height="32" aria-hidden="true">
+          <circle cx="20" cy="20" r="17" fill="none" stroke="#009a93" stroke-width="3.2" />
+          <path d="M22 8 L11 22 H19 L17 32 L29 18 H21 Z" fill="#009a93" />
+        </svg>
+        <span class="light-word">Light</span>
+      </div>
+      <div class="portal-title-wrap">
+        <h1>Consulta de Escala</h1>
+        <span>Portal do Colaborador</span>
+      </div>
+    </div>
+    <button type="button" id="btnSwitchUser" class="btn btn-outline btn-sm" style="display:none;">Trocar matrícula</button>
+  </header>
+
+  <main class="portal-main">
+    <!-- Tela inicial: digitar matrícula ou nome -->
+    <section id="lookupSection" class="lookup-card">
+      <div class="lookup-icon">🪪</div>
+      <h2>Consulte sua Escala</h2>
+      <p>Digite sua <strong>matrícula</strong> (ou nome) para ver os dias, horários, folgas e solicitar trocas.</p>
+      <form id="formLookup" class="lookup-form">
+        <input
+          type="text"
+          id="inputMatricula"
+          class="lookup-input"
+          list="listAllColabs"
+          placeholder="Ex: 4008256 ou seu nome..."
+          autocomplete="off"
+          required
+        />
+        <div id="lookupError" class="lookup-error"></div>
+        <button type="submit" id="btnLookupSubmit" class="btn btn-primary">Ver Minha Escala</button>
+      </form>
+      <p id="cloudStatusText" style="margin-top:14px;margin-bottom:0;font-size:11.5px;color:#64748b;">Conectando à base de escalas...</p>
+    </section>
+
+    <!-- Tela do colaborador -->
+    <section id="portalContent" style="display:none;">
+      <div class="colab-bar">
+        <div class="colab-ident">
+          <strong id="colabNomeTitle">—</strong>
+          <span id="colabInfoSub">—</span>
+        </div>
+        <div class="colab-bar-actions">
+          <button type="button" id="btnOpenSwapTop" class="btn btn-swap btn-sm">🔄 Solicitar Troca</button>
+        </div>
+      </div>
+
+      <!-- Cartão principal de HOJE (trabalhando ou bonequinho na praia de folga) -->
+      <div id="heroTodayCard" class="hero-card"></div>
+
+      <!-- Lista dos próximos dias -->
+      <div class="schedule-card">
+        <div class="schedule-card-header">
+          <h3>📅 Sua Escala</h3>
+          <div class="range-pills">
+            <button type="button" class="range-pill active" data-days="15">15 dias</button>
+            <button type="button" class="range-pill" data-days="30">30 dias</button>
+          </div>
+        </div>
+        <div id="dayList" class="day-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: Solicitar Troca de Escala -->
+  <div id="modalTroca" class="modal-backdrop" style="display:none;">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>🔄 Solicitar Troca de Escala</h3>
+        <button type="button" class="modal-close" id="btnCloseSwapX">✕</button>
+      </div>
+      <div class="modal-body">
+        <form id="formTroca">
+          <div class="field">
+            <label>Tipo de troca *</label>
+            <div class="swap-type-grid">
+              <label class="swap-option">
+                <input type="radio" name="swapTipo" value="DUPLA" checked />
+                <div class="swap-option-box">
+                  <strong>👥 Trocar com a Dupla</strong>
+                  <small>Você e seu parceiro trocam juntos com outra dupla</small>
+                </div>
+              </label>
+              <label class="swap-option">
+                <input type="radio" name="swapTipo" value="INDIVIDUAL" />
+                <div class="swap-option-box">
+                  <strong>👤 Só com 1 Pessoa</strong>
+                  <small>Troca individual apenas sua com outro colaborador</small>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <div id="swapPartnerNote" class="partner-note" style="display:none;"></div>
+
+          <div class="field-grid-2">
+            <div class="field">
+              <label>Data do seu plantão *</label>
+              <input type="date" id="swapDataOrigem" required />
+            </div>
+            <div class="field">
+              <label>Data que vai trabalhar no lugar *</label>
+              <input type="date" id="swapDataDestino" required />
+            </div>
+          </div>
+
+          <div class="field">
+            <label id="swapAlvoLabel">Com qual dupla/colaborador deseja trocar? *</label>
+            <input type="text" id="swapAlvo" list="listSwapTargets" required placeholder="Digite o nome ou matrícula..." />
+          </div>
+
+          <div class="field">
+            <label>Seu contato para resposta (WhatsApp ou E-mail)</label>
+            <input type="text" id="swapContato" placeholder="Ex: (21) 99999-9999 ou seu@email.com" />
+          </div>
+
+          <div class="field">
+            <label>Observação / Motivo (opcional)</label>
+            <textarea id="swapObs" rows="2" placeholder="Alguma informação adicional sobre a troca..."></textarea>
+          </div>
+        </form>
+
+        <div id="swapSuccessState" class="swap-success-box" style="display:none;">
+          <div class="swap-success-icon">✓</div>
+          <h4>Estamos em análise, logo você receberá uma resposta</h4>
+          <p id="swapSuccessSub">Sua solicitação de troca foi registrada e encaminhada para análise da gestão.</p>
+          <div id="swapSummaryCard" class="swap-summary-card"></div>
+        </div>
+      </div>
+      <div class="modal-footer" id="swapFooterForm">
+        <button type="button" class="btn btn-outline btn-sm" id="btnCancelSwap">Cancelar</button>
+        <button type="submit" form="formTroca" id="btnSubmitSwap" class="btn btn-swap btn-sm">📨 Enviar Solicitação de Troca</button>
+      </div>
+      <div class="modal-footer" id="swapFooterSuccess" style="display:none;">
+        <button type="button" class="btn btn-primary btn-sm" id="btnDoneSwap">Voltar para Minha Escala</button>
+      </div>
+    </div>
+  </div>
+
+  <datalist id="listAllColabs"></datalist>
+  <datalist id="listSwapTargets"></datalist>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/initialData.js?v=20261205g"></script>
+  <script src="js/firebase.js?v=20261205g"></script>
+  <script src="js/escala.js?v=20261205g"></script>
+</body>
+</html>
