@@ -1112,11 +1112,11 @@
     }
     const quickTor = document.getElementById('quickGestorTor');
     if (quickTor) {
-      const prevT = quickTor.value;
+      const rowTor = (currentRows.find((r) => r.gestorTor && r.gestorTor.trim()) || {}).gestorTor || '';
       quickTor.innerHTML =
         `<option value="">Selecionar...</option>` +
         tors.map((nome) => `<option value="${escapeHtml(nome)}">${escapeHtml(nome)}</option>`).join('');
-      if (tors.includes(prevT)) quickTor.value = prevT;
+      quickTor.value = tors.includes(rowTor) ? rowTor : '';
     }
 
     const apoios = (db.config && db.config.gestoresApoio) || ['LARISSA', 'LUIZ', 'PITER'];
@@ -1128,7 +1128,7 @@
 
     const quickApoio = document.getElementById('quickGestorApoio');
     if (quickApoio) {
-      const prev = quickApoio.value;
+      const rowApoio = (currentRows.find((r) => r.gestorApoio && r.gestorApoio.trim()) || {}).gestorApoio || '';
       const sharedOptA = isSharedApoio
         ? `<option value="${escapeHtml(autoApoio)}">${escapeHtml(autoApoio)} ★ (Guarda Compartilhada)</option>`
         : '';
@@ -1149,9 +1149,11 @@
             return `<option value="${escapeHtml(nome)}">${escapeHtml(nome)}${escapeHtml(tag)}</option>`;
           })
           .join('');
-      if (autoApoio && (isSharedApoio || apoios.includes(autoApoio))) quickApoio.value = autoApoio;
-      else if (apoios.includes(prev)) quickApoio.value = prev;
-      else quickApoio.value = '';
+      if (rowApoio && Array.from(quickApoio.options).some((o) => o.value === rowApoio)) {
+        quickApoio.value = rowApoio;
+      } else {
+        quickApoio.value = '';
+      }
     }
 
     document.getElementById('listAutos').innerHTML = db.viaturas
@@ -1665,6 +1667,18 @@
         row.telefone = vt.telefone;
       }
       needsRerender = true;
+    } else if ((field === 'gestorTor' || field === 'gestorApoio') && isFinalCommit) {
+      const clean = val.trim();
+      if (clean) {
+        currentRows.forEach((r) => {
+          r[field] = clean;
+        });
+        const quickEl = document.getElementById(field === 'gestorTor' ? 'quickGestorTor' : 'quickGestorApoio');
+        if (quickEl && Array.from(quickEl.options).some((o) => o.value === clean)) {
+          quickEl.value = clean;
+        }
+        needsRerender = true;
+      }
     }
 
     markDirty();
