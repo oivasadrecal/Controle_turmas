@@ -378,14 +378,83 @@
     return anchored;
   }
 
+  function getGestorApoioShiftFromCfg(cfg, dateIso) {
+    if (!cfg || !cfg.definida || !cfg.dataBase) {
+      return { works: false, guarda: null, code: 'P', reason: 'NOVO', short: 'Aguardando 1º dia', dayInShift: 0 };
+    }
+    const tipo = cfg.ciclo || '4X2_MT';
+    const cycle = tipo === '4X2_24H' ? CYCLE_4X2_24H : CYCLE_4X2_MT;
+    const diff = diffDaysIso(dateIso, cfg.dataBase);
+    const offset = Number(cfg.offset) || 0;
+    const len = cycle.length;
+    const pos = (((diff + offset) % len) + len) % len;
+    const step = cycle[pos];
+    return {
+      works: step.works,
+      guarda: step.guarda,
+      code: step.code,
+      reason: step.works ? step.guarda : 'FOLGA',
+      short: step.short,
+      dayInShift: step.works ? (pos % 6) + 1 : 0,
+    };
+  }
+
+  function getGestorApoioShift(nome, dateIso) {
+    const map = (db && db.config && db.config.gestoresApoioEscala) || {};
+    return getGestorApoioShiftFromCfg(map[nome], dateIso);
+  }
+
+  function getScheduledGestoresApoio(dateIso, guarda) {
+    const lista = (db && db.config && db.config.gestoresApoio) || [];
+    const ativos = [];
+    for (let i = 0; i < lista.length; i++) {
+      const nome = lista[i];
+      const sh = getGestorApoioShift(nome, dateIso);
+      if (sh.works && sh.guarda === guarda) {
+        ativos.push({ nome, dayInShift: sh.dayInShift || 1, short: sh.short });
+      }
+    }
+    ativos.sort((a, b) => b.dayInShift - a.dayInShift);
+    return ativos;
+  }
+
+  function getScheduledGestorApoio(dateIso, guarda) {
+    return getScheduledGestoresApoio(dateIso, guarda)
+      .map((a) => a.nome)
+      .join(' / ');
+  }
+
+  function anchorGestorApoioOnDate(nome, dateIso, guarda, forceReset) {
+    const clean = String(nome || '').trim().toUpperCase();
+    if (!clean) return false;
+    if (!db.config.gestoresApoioEscala) db.config.gestoresApoioEscala = {};
+    const prev = db.config.gestoresApoioEscala[clean];
+    if (prev && prev.definida && !forceReset) return false;
+
+    if (!db.config.gestoresApoio.includes(clean)) {
+      db.config.gestoresApoio.push(clean);
+    }
+
+    const ciclo = guarda === 'NOITE' ? '4X2_24H' : '4X2_MT';
+    const offset = guarda === 'NOITE' ? 6 : guarda === 'TARDE' ? 6 : 0;
+    db.config.gestoresApoioEscala[clean] = {
+      definida: true,
+      ciclo,
+      dataBase: dateIso,
+      offset,
+    };
+    return true;
+  }
+
   function getDefaultGestores(guarda, dateIso = selectedDate) {
     const map = (db && db.config && db.config.gestoresPorGuarda) || {};
     const base = map[guarda] || { gestorTor: '', gestorCampo: '', gestorApoio: '' };
     const autoCampo = getScheduledGestorCampo(dateIso, guarda);
+    const autoApoio = getScheduledGestorApoio(dateIso, guarda);
     return {
       gestorTor: base.gestorTor || '',
       gestorCampo: autoCampo || base.gestorCampo || '',
-      gestorApoio: base.gestorApoio || '',
+      gestorApoio: autoApoio || base.gestorApoio || '',
     };
   }
 
@@ -515,13 +584,21 @@
     }
 
     if (!Array.isArray(loaded.config.gestoresApoio) || loaded.config.gestoresApoio.length === 0) {
-      loaded.config.gestoresApoio = ['LARISSA', 'LUIZ', 'PITER', 'JEAN'];
+      loaded.config.gestoresApoio = ['LARISSA', 'LUIZ', 'PITER'];
     } else {
-      const cleanedApoio = loaded.config.gestoresApoio.filter((n) => !DEFAULT_GESTORES_TOR.includes(n));
+      const cleanedApoio = loaded.config.gestoresApoio.filter(
+        (n) => n && !String(n).includes('/') && !DEFAULT_GESTORES_TOR.includes(n) && n !== 'JEAN'
+      );
       if (cleanedApoio.length !== loaded.config.gestoresApoio.length) {
-        loaded.config.gestoresApoio = cleanedApoio.length ? cleanedApoio : ['LARISSA', 'LUIZ', 'PITER', 'JEAN'];
+        loaded.config.gestoresApoio = cleanedApoio.length ? cleanedApoio : ['LARISSA', 'LUIZ', 'PITER'];
         loaded._needsSaveAfterMigration = true;
       }
+    }
+    if (!loaded.config.gestoresApoioEscala) {
+      loaded.config.gestoresApoioEscala = {};
+    } else if (loaded.config.gestoresApoioEscala['JEAN']) {
+      delete loaded.config.gestoresApoioEscala['JEAN'];
+      loaded._needsSaveAfterMigration = true;
     }
     if (!loaded.config.horariosPadraoPorGuarda) {
       loaded.config.horariosPadraoPorGuarda = {
@@ -1042,18 +1119,39 @@
       if (tors.includes(prevT)) quickTor.value = prevT;
     }
 
-    const apoios = (db.config && db.config.gestoresApoio) || ['LARISSA', 'LUIZ', 'PITER', 'JEAN'];
-    document.getElementById('listGestorApoio').innerHTML = apoios
-      .map((nome) => `<option value="${escapeHtml(nome)}"></option>`)
-      .join('');
+    const apoios = (db.config && db.config.gestoresApoio) || ['LARISSA', 'LUIZ', 'PITER'];
+    const autoApoio = getScheduledGestorApoio(selectedDate, selectedGuarda);
+    const isSharedApoio = autoApoio.includes(' / ');
+    document.getElementById('listGestorApoio').innerHTML =
+      (isSharedApoio ? `<option value="${escapeHtml(autoApoio)}">Guarda Compartilhada</option>` : '') +
+      apoios.map((nome) => `<option value="${escapeHtml(nome)}"></option>`).join('');
 
     const quickApoio = document.getElementById('quickGestorApoio');
     if (quickApoio) {
       const prev = quickApoio.value;
+      const sharedOptA = isSharedApoio
+        ? `<option value="${escapeHtml(autoApoio)}">${escapeHtml(autoApoio)} ★ (Guarda Compartilhada)</option>`
+        : '';
       quickApoio.innerHTML =
         `<option value="">Selecionar...</option>` +
-        apoios.map((nome) => `<option value="${escapeHtml(nome)}">${escapeHtml(nome)}</option>`).join('');
-      if (apoios.includes(prev)) quickApoio.value = prev;
+        sharedOptA +
+        apoios
+          .map((nome) => {
+            const sh = getGestorApoioShift(nome, selectedDate);
+            const tag =
+              sh.works && sh.guarda === selectedGuarda
+                ? ` ★ (${sh.short})`
+                : sh.works
+                  ? ` (${sh.short})`
+                  : sh.reason === 'FOLGA'
+                    ? ' (FOLGA)'
+                    : '';
+            return `<option value="${escapeHtml(nome)}">${escapeHtml(nome)}${escapeHtml(tag)}</option>`;
+          })
+          .join('');
+      if (autoApoio && (isSharedApoio || apoios.includes(autoApoio))) quickApoio.value = autoApoio;
+      else if (apoios.includes(prev)) quickApoio.value = prev;
+      else quickApoio.value = '';
     }
 
     document.getElementById('listAutos').innerHTML = db.viaturas
@@ -1210,6 +1308,7 @@
     const saved = db.escalasDiarias && db.escalasDiarias[key];
 
     const autoCampo = getScheduledGestorCampo(selectedDate, selectedGuarda);
+    const autoApoio = getScheduledGestorApoio(selectedDate, selectedGuarda);
 
     if (saved && Array.isArray(saved.rows) && saved.rows.length > 0) {
       currentRows = saved.rows.map((r) => ({
@@ -1217,6 +1316,7 @@
         data: selectedDate,
         guarda: selectedGuarda,
         gestorCampo: r.gestorCampo || autoCampo,
+        gestorApoio: r.gestorApoio || autoApoio,
       }));
       isDirty = false;
       updateDayStatusBadge('saved', 'Escala salva ✓');
@@ -1945,8 +2045,10 @@
     let anchoredCount = 0;
     const anchoredGestoresCampo = [];
     const seenGestoresCampo = new Set();
+    const anchoredGestoresApoio = [];
+    const seenGestoresApoio = new Set();
 
-    // Check Gestor Campo from rows (even if rows only had gestorCampo set)
+    // Check Gestor Campo & Gestor Apoio from rows
     currentRows.forEach((row) => {
       parseGestorCampoNames(row.gestorCampo).forEach((gc) => {
         if (gc && !seenGestoresCampo.has(gc)) {
@@ -1955,6 +2057,14 @@
           anchored.forEach((n) => {
             if (!anchoredGestoresCampo.includes(n)) anchoredGestoresCampo.push(n);
           });
+        }
+      });
+      parseGestorCampoNames(row.gestorApoio).forEach((ga) => {
+        if (ga && !seenGestoresApoio.has(ga)) {
+          seenGestoresApoio.add(ga);
+          if (anchorGestorApoioOnDate(ga, selectedDate, selectedGuarda, forceReset)) {
+            anchoredGestoresApoio.push(ga);
+          }
         }
       });
     });
@@ -1992,12 +2102,13 @@
     renderColaboradoresTable();
     renderDuplasTable();
     renderViaturasAndConfig();
-    const hasAutoMsg = anchoredCount > 0 || anchoredGestoresCampo.length > 0;
+    const hasAutoMsg = anchoredCount > 0 || anchoredGestoresCampo.length > 0 || anchoredGestoresApoio.length > 0;
     await persistDb(hasAutoMsg, { dayKey: key });
     if (hasAutoMsg) {
       const parts = [];
       if (anchoredCount > 0) parts.push(`${anchoredCount} colaborador(es)`);
-      if (anchoredGestoresCampo.length > 0) parts.push(`Gestor Campo ${anchoredGestoresCampo.join(', ')} (Escala 24h: 4M → 4Mad → 4T)`);
+      if (anchoredGestoresCampo.length > 0) parts.push(`Gestor Campo ${anchoredGestoresCampo.join(', ')} (Escala 24h)`);
+      if (anchoredGestoresApoio.length > 0) parts.push(`Gestor Apoio ${anchoredGestoresApoio.join(', ')} (4x2)`);
       showToast(`Escala salva! Iniciado 1º dia de ${selectedGuarda} em ${formatDateBr(selectedDate)} para: ${parts.join(' e ')}.`);
     }
   }
@@ -2496,6 +2607,60 @@
             </td>
             <td>
               ${cfg && cfg.definida ? `<button type="button" class="btn btn-outline-sm" data-reset-gcampo="${escapeHtml(nome)}">Zerar</button>` : '<span class="muted-text">—</span>'}
+            </td>
+          </tr>`;
+        })
+        .join('');
+    }
+
+    const gaBody = document.getElementById('gestoresApoioEscalaBody');
+    if (gaBody) {
+      const listaA = (db.config && db.config.gestoresApoio) || ['LARISSA', 'LUIZ', 'PITER'];
+      gaBody.innerHTML = listaA
+        .map((nome) => {
+          const cfg = (db.config.gestoresApoioEscala || {})[nome];
+          const ciclo = (cfg && cfg.ciclo) || '4X2_MT';
+          const dataBase = (cfg && cfg.dataBase) || selectedDate;
+          const offset = cfg && cfg.offset != null ? Number(cfg.offset) : 0;
+          const sh = getGestorApoioShift(nome, selectedDate);
+          const bCls =
+            sh.guarda === 'MANHÃ'
+              ? 'shift-m'
+              : sh.guarda === 'TARDE'
+                ? 'shift-t'
+                : sh.guarda === 'NOITE'
+                  ? 'shift-n'
+                  : 'off';
+          const cells = [];
+          for (let i = 0; i < 7; i++) {
+            const dIso = addDaysIso(selectedDate, i);
+            const s = getGestorApoioShift(nome, dIso);
+            const txt = s.code === 'P' ? '—' : s.code;
+            cells.push(
+              `<span class="mini-day ${s.code} ${i === 0 ? 'today' : ''}" title="${formatDateBr(dIso)}: ${s.short}"><small>${dIso.slice(8, 10)}</small>${txt}</span>`
+            );
+          }
+          return `
+          <tr data-gapoio="${escapeHtml(nome)}">
+            <td><strong>${escapeHtml(nome)}</strong></td>
+            <td>
+              <div class="cycle-controls">
+                <select class="select-input-sm" data-gafield="ciclo" title="Tipo de ciclo 4x2">
+                  <option value="4X2_MT" ${ciclo === '4X2_MT' ? 'selected' : ''}>4x2 Manhã/Tarde (16h)</option>
+                  <option value="4X2_24H" ${ciclo === '4X2_24H' ? 'selected' : ''}>4x2 24h (M/Mad/T)</option>
+                </select>
+                <input type="date" class="date-input-sm" data-gafield="dataBase" value="${escapeHtml(dataBase)}" title="Data base de referência" />
+                <select class="select-input-sm" data-gafield="offset" title="Dia do ciclo na data base">
+                  ${getOffsetOptionsHtml(ciclo, 'MANHÃ', offset)}
+                </select>
+              </div>
+            </td>
+            <td>
+              <span class="status-badge ${bCls}">${escapeHtml(sh.short)}</span>
+              <div class="mini-strip">${cells.join('')}</div>
+            </td>
+            <td>
+              ${cfg && cfg.definida ? `<button type="button" class="btn btn-outline-sm" data-reset-gapoio="${escapeHtml(nome)}">Zerar</button>` : '<span class="muted-text">—</span>'}
             </td>
           </tr>`;
         })
@@ -4157,6 +4322,53 @@
         refreshDatalists();
         renderViaturasAndConfig();
         showToast(`Escala do Gestor Campo ${nome} zerada — pronta para novo 1º dia.`);
+      });
+    }
+
+    const gaBodyEl = document.getElementById('gestoresApoioEscalaBody');
+    if (gaBodyEl) {
+      gaBodyEl.addEventListener('change', (e) => {
+        const field = e.target.dataset.gafield;
+        if (!field) return;
+        const tr = e.target.closest('tr[data-gapoio]');
+        if (!tr) return;
+        const nome = tr.dataset.gapoio;
+        if (!db.config.gestoresApoioEscala) db.config.gestoresApoioEscala = {};
+        const prev = db.config.gestoresApoioEscala[nome] || {
+          definida: true,
+          ciclo: '4X2_MT',
+          dataBase: selectedDate,
+          offset: 0,
+        };
+        const next = { ...prev, definida: true };
+        if (field === 'ciclo') {
+          next.ciclo = e.target.value;
+          next.offset = 0;
+        } else if (field === 'dataBase') {
+          next.dataBase = e.target.value || selectedDate;
+        } else if (field === 'offset') {
+          next.offset = Number(e.target.value) || 0;
+        }
+        db.config.gestoresApoioEscala[nome] = next;
+        schedulePersist();
+        refreshDatalists();
+        if (!isDirty) loadCurrentDay();
+        renderViaturasAndConfig();
+        showToast(`Escala 4x2 do Gestor Apoio ${nome} atualizada!`);
+      });
+
+      gaBodyEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-reset-gapoio]');
+        if (!btn) return;
+        const nome = btn.dataset.resetGapoio;
+        if (db.config.gestoresApoioEscala && db.config.gestoresApoioEscala[nome]) {
+          delete db.config.gestoresApoioEscala[nome];
+        }
+        schedulePersist();
+        refreshDatalists();
+        if (!isDirty) loadCurrentDay();
+        renderViaturasAndConfig();
+        showToast(`Escala do Gestor Apoio ${nome} zerada — pronta para novo 1º dia.`);
       });
     }
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Controle de Apresentação das Turmas</title>
-  <link rel="stylesheet" href="styles.css?v=20261205c" />
+  <link rel="stylesheet" href="styles.css?v=20261205d" />
 </head>
 <body>
   <header class="topbar">
@@ -336,6 +336,24 @@
               </tr>
             </thead>
             <tbody id="gestoresCampoEscalaBody"></tbody>
+          </table>
+
+          <hr class="divider" />
+
+          <div class="card-header">
+            <h3>Escala 4x2 — Gestores de Apoio (Larissa, Luiz, Piter)</h3>
+          </div>
+          <p class="muted-text mb-12">Configure aqui a <strong>data base</strong> e o <strong>dia do ciclo 4x2</strong> de cada Gestor de Apoio (ou apenas selecione na apresentação e clique em <em>Salvar Escala</em> para gravar o 1º dia automaticamente).</p>
+          <table class="data-table" style="margin-bottom:14px;">
+            <thead>
+              <tr>
+                <th>Gestor de Apoio</th>
+                <th>Escala 4x2 (Ciclo, Data Base e Posição)</th>
+                <th>Situação / Previsão 7 dias</th>
+                <th style="width:72px;">Ação</th>
+              </tr>
+            </thead>
+            <tbody id="gestoresApoioEscalaBody"></tbody>
           </table>
 
           <hr class="divider" />
@@ -709,10 +727,10 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="js/initialData.js?v=20261205c"></script>
-  <script src="js/xlsx.js?v=20261205c"></script>
-  <script src="js/whatsappPrint.js?v=20261205c"></script>
-  <script src="js/firebase.js?v=20261205c"></script>
-  <script src="js/app.js?v=20261205c"></script>
+  <script src="js/initialData.js?v=20261205d"></script>
+  <script src="js/xlsx.js?v=20261205d"></script>
+  <script src="js/whatsappPrint.js?v=20261205d"></script>
+  <script src="js/firebase.js?v=20261205d"></script>
+  <script src="js/app.js?v=20261205d"></script>
 </body>
 </html>
