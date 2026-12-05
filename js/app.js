@@ -543,9 +543,11 @@
     for (let i = loaded.duplasPadrao.length - 1; i >= 0; i--) {
       const d = { ...loaded.duplasPadrao[i] };
       if (Array.isArray(d.membros) && d.membros.length >= 3) {
-        d.membros.forEach((m) => {
-          if (m) seenMat.add(m);
-        });
+        if (d.ativa !== false) {
+          d.membros.forEach((m) => {
+            if (m) seenMat.add(m);
+          });
+        }
         cleanedDuplas.unshift(d);
         continue;
       }
@@ -1085,6 +1087,7 @@
     const duplasCount = db.duplasPadrao.filter((d) => {
       if (d.guarda !== 'AUTO' && d.guarda !== guarda) return false;
       if (Array.isArray(d.membros) && d.membros.length >= 3) {
+        if (d.ativa === false) return false;
         return d.membros.some((m) => {
           const c = db.colaboradores.find((x) => x.matricula === m);
           return c ? worksInGuarda(c, selectedDate, guarda) : false;
@@ -1310,6 +1313,7 @@
     return db.duplasPadrao.some((d) => {
       if (d.guarda !== 'AUTO' && d.guarda !== g) return false;
       if (Array.isArray(d.membros) && d.membros.length >= 3) {
+        if (d.ativa === false) return false;
         const has1 = d.membros.includes(row.matriculaElet1);
         const has2 = !mat2 || mat2 === 'UMPLA' || d.membros.includes(mat2);
         return has1 && has2;
@@ -1590,11 +1594,12 @@
     const mat1 = row.matriculaElet1;
     const mat2 = row.matriculaElet2 || '';
 
-    // If this row belongs to a 3+ person rotation team (REVEZAMENTO), update its vehicle/hours in place
+    // If this row belongs to an active 3+ person rotation team (REVEZAMENTO), update its vehicle/hours in place
     const revIdx = db.duplasPadrao.findIndex(
       (d) =>
         Array.isArray(d.membros) &&
         d.membros.length >= 3 &&
+        d.ativa !== false &&
         d.membros.includes(mat1) &&
         (!mat2 || mat2 === 'UMPLA' || d.membros.includes(mat2))
     );
@@ -1696,6 +1701,7 @@
     duplasElegiveis.forEach((d) => {
       // Equipe em revezamento (3+ colaboradores onde 2 trabalham por vez)
       if (Array.isArray(d.membros) && d.membros.length >= 3) {
+        if (d.ativa === false) return;
         const ativos = d.membros
           .filter((m) => m && !usedMats.has(m))
           .map((m) => {
@@ -2312,18 +2318,22 @@
           const folgando = detalhes.filter((x) => !trabalhando.includes(x));
           const t1 = trabalhando[0];
           const t2 = trabalhando[1];
+          const isAtiva = d.ativa !== false;
           const gTarget = d.guarda === 'AUTO' ? 'NOITE' : d.guarda;
           const hn = getDuplaHorarios(d, gTarget);
           const gBadgeCls = gTarget === 'MANHÃ' ? 'shift-m' : gTarget === 'TARDE' ? 'shift-t' : 'shift-n';
           const gShort = gTarget === 'MANHÃ' ? 'M' : gTarget === 'TARDE' ? 'T' : 'N';
-          const folgaLbl = folgando
-            .map((x) => `${x.col ? displayColabName(x.col) : x.mat} (${x.sh.short})`)
-            .join(', ');
+          const folgaLbl = isAtiva
+            ? folgando.map((x) => `${x.col ? displayColabName(x.col) : x.mat} (${x.sh.short})`).join(', ')
+            : detalhes.map((x) => (x.col ? displayColabName(x.col) : x.mat)).join(' • ');
+          const statusPill = isAtiva
+            ? `<span class="rev-badge-on">● ATIVADA</span>`
+            : `<span class="rev-badge-off">○ DESATIVADA</span>`;
           return `
-          <tr data-dupla-id="${escapeHtml(d.id)}">
-            <td><strong>🔁 Revezamento (${d.membros.length}x)</strong><br/><small>${escapeHtml(gTarget)}</small></td>
-            <td>${t1 ? `<code>${escapeHtml(t1.mat)}</code> — ${escapeHtml(displayColabName(t1.col))} <small>(${escapeHtml(t1.sh.short)})</small>` : '<span class="muted-text">—</span>'}</td>
-            <td>${t2 ? `<code>${escapeHtml(t2.mat)}</code> — ${escapeHtml(displayColabName(t2.col))} <small>(${escapeHtml(t2.sh.short)})</small>` : '<span class="muted-text">—</span>'}${folgaLbl ? `<div class="muted-text" style="font-size:11px;margin-top:2px;">Folga hoje: ${escapeHtml(folgaLbl)}</div>` : ''}</td>
+          <tr data-dupla-id="${escapeHtml(d.id)}" style="${isAtiva ? '' : 'opacity:0.72;'}">
+            <td><strong>🔁 Revezamento (${d.membros.length}x)</strong><br/><small>${escapeHtml(gTarget)}</small> ${statusPill}</td>
+            <td>${isAtiva && t1 ? `<code>${escapeHtml(t1.mat)}</code> — ${escapeHtml(displayColabName(t1.col))} <small>(${escapeHtml(t1.sh.short)})</small>` : '<span class="muted-text">Escala desativada</span>'}</td>
+            <td>${isAtiva && t2 ? `<code>${escapeHtml(t2.mat)}</code> — ${escapeHtml(displayColabName(t2.col))} <small>(${escapeHtml(t2.sh.short)})</small>` : '<span class="muted-text">—</span>'}${folgaLbl ? `<div class="muted-text" style="font-size:11px;margin-top:2px;">${isAtiva ? 'Folga hoje:' : 'Integrantes:'} ${escapeHtml(folgaLbl)}</div>` : ''}</td>
             <td>
               <strong>${escapeHtml(d.auto || '—')}</strong> / ${escapeHtml(d.tipo || '—')} /
               <span style="${String(d.viaturaOfs || '').startsWith('OMBLC') ? 'background:#fff200;padding:1px 5px;font-weight:700;' : ''}">${escapeHtml(d.viaturaOfs || '—')}</span>
@@ -2331,10 +2341,11 @@
             <td>${escapeHtml(d.telefone || '—')}</td>
             <td><small>${gShort}: ${escapeHtml(hn.login)} / ${escapeHtml(hn.refeicao)}</small></td>
             <td>${escapeHtml(d.infoGuarda || '—')}</td>
-            <td><span class="status-badge ${gBadgeCls}">${escapeHtml(gTarget)} ${escapeHtml(hn.login)}</span></td>
+            <td>${isAtiva ? `<span class="status-badge ${gBadgeCls}">${escapeHtml(gTarget)} ${escapeHtml(hn.login)}</span>` : statusPill}</td>
             <td>
+              <button class="btn ${isAtiva ? 'btn-rev-deactivate' : 'btn-rev-activate'}" data-dupla-action="toggle-rev" title="${isAtiva ? 'Desativar escala' : 'Ativar escala'}">${isAtiva ? 'Desativar' : 'Ativar'}</button>
               <button class="btn btn-outline-sm" data-dupla-action="edit">Editar</button>
-              <button class="icon-btn del" data-dupla-action="delete" title="Encerrar / excluir revezamento">✕</button>
+              <button class="icon-btn del" data-dupla-action="delete" title="Excluir revezamento">✕</button>
             </td>
           </tr>`;
         }
@@ -2759,6 +2770,7 @@
 
     listEl.innerHTML = trios
       .map((d) => {
+        const isAtiva = d.ativa !== false;
         const gTarget = d.guarda === 'AUTO' ? 'NOITE' : d.guarda;
         const hn = getDuplaHorarios(d, gTarget);
         const detalhes = d.membros.map((m) => {
@@ -2770,27 +2782,43 @@
           .filter((x) => x.col && x.sh.works && x.sh.guarda === gTarget)
           .sort((a, b) => (b.sh.dayInShift || 0) - (a.sh.dayInShift || 0));
         const folgando = detalhes.filter((x) => !trabalhando.includes(x));
+        const cfgMap = d.membrosConfig || {};
+        const firstCfgBase = d.membros.map((m) => cfgMap[m] && cfgMap[m].dataBase).find(Boolean);
         const refCol = detalhes.find((x) => x.col && x.col.escala && x.col.escala.dataBase);
-        const baseBr = refCol ? formatDateBr(refCol.col.escala.dataBase) : '—';
+        const baseBr = firstCfgBase ? formatDateBr(firstCfgBase) : refCol ? formatDateBr(refCol.col.escala.dataBase) : '—';
         const nomesTodos = detalhes.map((x) => (x.col ? displayColabName(x.col) : x.mat)).join(' • ');
         const hojeStr = trabalhando.map((x) => displayColabName(x.col)).join(' + ') || '—';
         const folgaStr = folgando.map((x) => (x.col ? displayColabName(x.col) : x.mat)).join(', ') || '—';
         const vt = d.auto ? ` <small>(Auto ${escapeHtml(d.auto)})</small>` : '';
         const bCls = gTarget === 'MANHÃ' ? 'shift-m' : gTarget === 'TARDE' ? 'shift-t' : 'shift-n';
+        const statusBadge = isAtiva
+          ? `<span class="rev-badge-on">● ATIVADA</span>`
+          : `<span class="rev-badge-off">○ DESATIVADA</span>`;
+        const toggleBtn = isAtiva
+          ? `<button type="button" class="btn btn-rev-deactivate" data-toggle-rev="${escapeHtml(d.id)}" title="Desativar esta escala de revezamento sem perder o cadastro">⏸ Desativar Escala</button>`
+          : `<button type="button" class="btn btn-rev-activate" data-toggle-rev="${escapeHtml(d.id)}" title="Reativar esta escala de revezamento">▶ Ativar Escala</button>`;
 
         return `
-        <div class="segsex-item">
+        <div class="segsex-item ${isAtiva ? '' : 'rev-item-inactive'}">
           <div class="escala24h-item-info">
-            <span><strong>${escapeHtml(nomesTodos)}</strong>${vt}</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              ${statusBadge}
+              <span><strong>${escapeHtml(nomesTodos)}</strong>${vt}</span>
+            </div>
             <div class="escala24h-item-meta">
               <span class="status-badge ${bCls}">${escapeHtml(gTarget)} ${escapeHtml(hn.login)}</span>
               <span>Base: <strong>${escapeHtml(baseBr)}</strong></span>
-              <span>• Em ${formatDateBr(selectedDate)}: <strong>${escapeHtml(hojeStr)}</strong> (Folga: ${escapeHtml(folgaStr)})</span>
+              ${
+                isAtiva
+                  ? `<span>• Em ${formatDateBr(selectedDate)}: <strong>${escapeHtml(hojeStr)}</strong> (Folga: ${escapeHtml(folgaStr)})</span>`
+                  : `<span>• <em>Escala pausada — não entra na apresentação até ser ativada</em></span>`
+              }
             </div>
           </div>
           <div class="escala24h-item-actions">
+            ${toggleBtn}
             <button type="button" class="icon-btn" data-edit-rev="${escapeHtml(d.id)}" title="Editar integrantes, data base ou horário">✎</button>
-            <button type="button" class="icon-btn del" data-remove-rev="${escapeHtml(d.id)}" title="Encerrar e remover este revezamento 3x">✕</button>
+            <button type="button" class="icon-btn del" data-remove-rev="${escapeHtml(d.id)}" title="Excluir este revezamento 3x">✕</button>
           </div>
         </div>`;
       })
@@ -2799,17 +2827,25 @@
 
   function loadRevezamentoIntoForm(dupla) {
     if (!dupla || !Array.isArray(dupla.membros)) return;
+    const cfgMap = dupla.membrosConfig || {};
     const cols = dupla.membros
       .map((m) => db.colaboradores.find((c) => c.matricula === m))
       .filter(Boolean);
-    const byOff = (off) => cols.find((c) => c.escala && Number(c.escala.offset) === off);
+    const getSavedOff = (c) => {
+      if (cfgMap[c.matricula] && cfgMap[c.matricula].offset != null) return Number(cfgMap[c.matricula].offset);
+      return c.escala && c.escala.offset != null ? Number(c.escala.offset) : -1;
+    };
+    const byOff = (off) => cols.find((c) => getSavedOff(c) === off);
     const m1 = byOff(0) || cols[0] || null;
     const m2 = byOff(2) || cols.find((c) => c !== m1) || null;
     const m3 = byOff(4) || cols.find((c) => c !== m1 && c !== m2) || null;
 
     const gTarget = dupla.guarda === 'AUTO' ? 'NOITE' : dupla.guarda || 'NOITE';
     const hn = getDuplaHorarios(dupla, gTarget);
-    const refBase = (m1 && m1.escala && m1.escala.dataBase) || selectedDate;
+    const refBase =
+      (m1 && cfgMap[m1.matricula] && cfgMap[m1.matricula].dataBase) ||
+      (m1 && m1.escala && m1.escala.dataBase) ||
+      selectedDate;
 
     document.getElementById('revId').value = dupla.id;
     document.getElementById('revDataBase').value = refBase;
@@ -2831,6 +2867,97 @@
     if (bodyEl) bodyEl.scrollTop = 0;
   }
 
+  function toggleRevezamentoById(revId) {
+    const d = db.duplasPadrao.find((x) => x.id === revId);
+    if (!d || !Array.isArray(d.membros) || d.membros.length < 3) return false;
+
+    const gTarget = d.guarda === 'AUTO' ? 'NOITE' : d.guarda || 'NOITE';
+    const hn = getDuplaHorarios(d, gTarget);
+    const currentlyActive = d.ativa !== false;
+
+    if (currentlyActive) {
+      // Save current member offsets/dataBase before deactivating so re-activating restores everything
+      const cfgMap = { ...(d.membrosConfig || {}) };
+      d.membros.forEach((m, idx) => {
+        const c = db.colaboradores.find((x) => x.matricula === m);
+        if (!c) return;
+        cfgMap[m] = {
+          guarda: gTarget,
+          dataBase: (c.escala && c.escala.dataBase) || selectedDate,
+          offset: c.escala && c.escala.offset != null ? Number(c.escala.offset) : idx * 2,
+          loginPadrao: (c.escala && c.escala.loginPadrao) || hn.login || '22:30',
+        };
+        if (c.escala && c.escala.tipo === '4X2_FIXO' && c.guarda === gTarget) {
+          c.escalaDefinida = false;
+          delete c.escala.loginPadrao;
+        }
+      });
+      d.membrosConfig = cfgMap;
+      d.ativa = false;
+      schedulePersist();
+      renderRevezamentoModalList();
+      if (!isDirty) loadCurrentDay();
+      else {
+        updateGuardaCountsAndBanner();
+        renderApresentacaoTable();
+        renderAvailableChips();
+      }
+      renderColaboradoresTable();
+      renderDuplasTable();
+      showToast('⏸ Escala de Revezamento 3x DESATIVADA! Os 3 colaboradores ficaram livres para outra escala.');
+    } else {
+      // Re-activate using saved membrosConfig (or default 0, 2, 4 offsets)
+      const cfgMap = d.membrosConfig || {};
+      const newMats = new Set(d.membros);
+      // Remove any regular 2-person duplas conflicting with these 3 members? Keep them untouched unless user saves,
+      // just restore the 3 collaborators' 4X2_FIXO rotation schedule:
+      d.membros.forEach((m, idx) => {
+        const c = db.colaboradores.find((x) => x.matricula === m);
+        if (!c) return;
+        const savedCfg = cfgMap[m] || {};
+        c.guarda = savedCfg.guarda || gTarget;
+        c.escalaDefinida = true;
+        c.escala = {
+          ...(c.escala || {}),
+          tipo: '4X2_FIXO',
+          dataBase: savedCfg.dataBase || selectedDate,
+          offset: savedCfg.offset != null ? Number(savedCfg.offset) : idx * 2,
+          loginPadrao: savedCfg.loginPadrao || hn.login || '22:30',
+          diasSemana: [1, 2, 3, 4, 5],
+          diasTrabalho: 4,
+          diasFolga: 2,
+        };
+      });
+      d.ativa = true;
+
+      const curDayKey = getDayKey(selectedDate, selectedGuarda);
+      const curDaySaved = Boolean(db.escalasDiarias && db.escalasDiarias[curDayKey]);
+      let syncedSavedDay = false;
+      if (!isDirty) loadCurrentDay();
+      if (curDaySaved && selectedGuarda === gTarget) {
+        const matchingNew = getMissingScheduledDuplaRows(selectedDate, selectedGuarda, currentRows).filter(
+          (r) => newMats.has(r.matriculaElet1) || newMats.has(r.matriculaElet2)
+        );
+        if (matchingNew.length > 0 && insertRowsIntoCurrentSheet(matchingNew) > 0) {
+          db.escalasDiarias[curDayKey].rows = currentRows.map((r) => ({ ...r, data: selectedDate, guarda: selectedGuarda }));
+          db.escalasDiarias[curDayKey].salvoEm = new Date().toISOString();
+          syncedSavedDay = true;
+        }
+      }
+
+      if (syncedSavedDay) persistDb(true, { dayKey: curDayKey });
+      else schedulePersist();
+      renderRevezamentoModalList();
+      updateGuardaCountsAndBanner();
+      renderApresentacaoTable();
+      renderAvailableChips();
+      renderColaboradoresTable();
+      renderDuplasTable();
+      showToast('▶ Escala de Revezamento 3x ATIVADA!');
+    }
+    return true;
+  }
+
   function openRevezamentoModal(duplaToEdit = null) {
     resetRevezamentoForm();
     if (duplaToEdit) {
@@ -2848,13 +2975,15 @@
       return false;
     }
     const mats = Array.isArray(d.membros) ? d.membros : [d.matriculaElet1, d.matriculaElet2];
-    mats.forEach((m) => {
-      const c = db.colaboradores.find((x) => x.matricula === m);
-      if (c) {
-        c.escalaDefinida = false;
-        if (c.escala && c.escala.loginPadrao) delete c.escala.loginPadrao;
-      }
-    });
+    if (d.ativa !== false) {
+      mats.forEach((m) => {
+        const c = db.colaboradores.find((x) => x.matricula === m);
+        if (c) {
+          c.escalaDefinida = false;
+          if (c.escala && c.escala.loginPadrao) delete c.escala.loginPadrao;
+        }
+      });
+    }
     db.duplasPadrao.splice(idx, 1);
     if (document.getElementById('revId') && document.getElementById('revId').value === revId) {
       resetRevezamentoForm();
@@ -3076,8 +3205,14 @@
         const record = {
           id: targetId,
           tipoEquipe: 'REVEZAMENTO',
+          ativa: true,
           guarda,
           membros: [c1.matricula, c2.matricula, c3.matricula],
+          membrosConfig: {
+            [c1.matricula]: { guarda, dataBase, offset: 0, loginPadrao: login },
+            [c2.matricula]: { guarda, dataBase, offset: 2, loginPadrao: login },
+            [c3.matricula]: { guarda, dataBase, offset: 4, loginPadrao: login },
+          },
           matriculaElet1: c2.matricula,
           nomeElet1: displayColabName(c2),
           matriculaElet2: c1.matricula,
@@ -3131,6 +3266,12 @@
     const modalRev = document.getElementById('modalRevezamento');
     if (modalRev) {
       modalRev.addEventListener('click', (e) => {
+        const btnToggle = e.target.closest('[data-toggle-rev]');
+        if (btnToggle) {
+          const id = btnToggle.getAttribute('data-toggle-rev');
+          toggleRevezamentoById(id);
+          return;
+        }
         const btnEdit = e.target.closest('[data-edit-rev]');
         if (btnEdit) {
           const id = btnEdit.getAttribute('data-edit-rev');
@@ -3824,7 +3965,9 @@
 
       const targetDupla = db.duplasPadrao[idx];
       const isRev = Array.isArray(targetDupla.membros) && targetDupla.membros.length >= 3;
-      if (btn.dataset.duplaAction === 'edit') {
+      if (btn.dataset.duplaAction === 'toggle-rev' && isRev) {
+        toggleRevezamentoById(targetDupla.id);
+      } else if (btn.dataset.duplaAction === 'edit') {
         if (isRev) openRevezamentoModal(targetDupla);
         else openDuplaModal(targetDupla);
       } else if (btn.dataset.duplaAction === 'delete') {
