@@ -195,6 +195,7 @@
         guarda: step.guarda,
         code: step.code,
         loginPadrao,
+        dayInShift: step.works ? (pos % 6) + 1 : 0,
         faixa: step.works ? getShiftTimeRange(step.guarda, loginPadrao) : '',
         reason: step.works ? step.guarda : 'FOLGA',
         short: step.short,
@@ -279,6 +280,32 @@
     });
 
     return list;
+  }
+
+  function getShiftGestoresInfo(dateIso, guarda) {
+    if (!db) return { gestorCampo: '', gestorApoio: '', gestorTor: '' };
+    const saved = db.escalasDiarias && db.escalasDiarias[`${dateIso}|${guarda}`];
+    const savedRows = saved && Array.isArray(saved.rows) ? saved.rows : [];
+    const firstSavedField = (field) => {
+      const hit = savedRows.find((r) => r && r[field] && String(r[field]).trim());
+      return hit ? String(hit[field]).trim() : '';
+    };
+
+    const scheduledByTipo = (tipo) => {
+      const ativos = getGestorRecords()
+        .filter((g) => g.gestorTipo === tipo && g.escalaDefinida)
+        .map((g) => ({ nome: g.nome, sh: getColaboradorShift(g, dateIso) }))
+        .filter((x) => x.sh.works && x.sh.guarda === guarda);
+      ativos.sort((a, b) => (b.sh.dayInShift || 0) - (a.sh.dayInShift || 0));
+      return ativos.map((a) => a.nome).join(' / ');
+    };
+
+    const defMap = (db.config && db.config.gestoresPorGuarda && db.config.gestoresPorGuarda[guarda]) || {};
+    return {
+      gestorCampo: firstSavedField('gestorCampo') || scheduledByTipo('CAMPO') || defMap.gestorCampo || '',
+      gestorApoio: firstSavedField('gestorApoio') || scheduledByTipo('APOIO') || defMap.gestorApoio || '',
+      gestorTor: firstSavedField('gestorTor') || defMap.gestorTor || '',
+    };
   }
 
   function findPartnerOnDate(colab, dateIso, guarda) {
@@ -546,6 +573,15 @@
            </div>
          </div>`;
 
+    const shiftGestores = getShiftGestoresInfo(selectedDate, sh.guarda);
+    const gestoresParts = [];
+    if (shiftGestores.gestorCampo) gestoresParts.push(`<span>👔 <strong>Gestor Campo:</strong> ${escapeHtml(shiftGestores.gestorCampo)}</span>`);
+    if (shiftGestores.gestorApoio) gestoresParts.push(`<span>🎧 <strong>Gestor Apoio:</strong> ${escapeHtml(shiftGestores.gestorApoio)}</span>`);
+    if (shiftGestores.gestorTor) gestoresParts.push(`<span>📡 <strong>Gestor TOR:</strong> ${escapeHtml(shiftGestores.gestorTor)}</span>`);
+    const heroGestoresHtml = gestoresParts.length
+      ? `<div class="hero-gestores-bar">${gestoresParts.join('')}</div>`
+      : '';
+
     hero.className = `hero-card ${themeCls}`;
     hero.innerHTML = `
       <div>
@@ -553,6 +589,7 @@
         <h2 class="hero-shift-title">${icon} Plantão: ${escapeHtml(sh.guarda)} <small style="font-size:13px;opacity:0.85;">(${escapeHtml(sh.short)})</small></h2>
         <div class="hero-time-big">🕒 Horário: ${escapeHtml(sh.faixa)}${partnerInfo && partnerInfo.auto ? ` <span style="font-size:13px;font-weight:600;margin-left:8px;">• 🚐 Auto ${escapeHtml(partnerInfo.auto)}</span>` : ''}</div>
         ${duplaColsHtml}
+        ${heroGestoresHtml}
       </div>
     `;
     if (scheduleCard) scheduleCard.style.display = 'block';
@@ -627,6 +664,15 @@
              <span class="member-pill">${pIcon} ${partnerName ? escapeHtml(partnerName) : '—'}</span>
            </div>`;
 
+      const dayGestores = getShiftGestoresInfo(dIso, sh.guarda);
+      const dayGestParts = [];
+      if (dayGestores.gestorCampo) dayGestParts.push(`<span>👔 <strong>Campo:</strong> ${escapeHtml(dayGestores.gestorCampo)}</span>`);
+      if (dayGestores.gestorApoio) dayGestParts.push(`<span>🎧 <strong>Apoio:</strong> ${escapeHtml(dayGestores.gestorApoio)}</span>`);
+      if (dayGestores.gestorTor) dayGestParts.push(`<span>📡 <strong>TOR:</strong> ${escapeHtml(dayGestores.gestorTor)}</span>`);
+      const dayGestHtml = dayGestParts.length
+        ? `<div class="day-gestores-line">${dayGestParts.join('')}</div>`
+        : '';
+
       return `
         <div class="day-row ${isSelected ? 'is-today' : ''}">
           <div class="day-date-col">
@@ -636,6 +682,7 @@
           <div class="day-shift-col">
             <span class="shift-tag ${tagCls}">${icon} ${escapeHtml(sh.short)} • 🕒 ${escapeHtml(sh.faixa)}</span>
             ${membersHtml}
+            ${dayGestHtml}
           </div>
         </div>
       `;
