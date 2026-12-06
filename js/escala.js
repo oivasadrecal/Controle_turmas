@@ -1055,6 +1055,78 @@
     });
   }
 
+  function initPwaInstall() {
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+      navigator.serviceWorker.register('./sw-escala.js', { scope: './escala.html' }).catch(() => {});
+    }
+
+    const btnInstall = document.getElementById('btnInstallApp');
+    const modalHelp = document.getElementById('modalInstallHelp');
+    const iosBox = document.getElementById('installStepsIos');
+    const androidBox = document.getElementById('installStepsAndroid');
+    if (!btnInstall) return;
+
+    const isStandalone =
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+      window.navigator.standalone === true;
+
+    if (isStandalone) {
+      btnInstall.style.display = 'none';
+      return;
+    }
+
+    const ua = navigator.userAgent || '';
+    const isIos = /iPad|iPhone|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isMobile = isIos || /Android|Mobile/i.test(ua);
+    let deferredPrompt = null;
+
+    if (isMobile) {
+      btnInstall.style.display = 'inline-flex';
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      btnInstall.style.display = 'inline-flex';
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredPrompt = null;
+      btnInstall.style.display = 'none';
+      showToast('Ícone "Minha Escala" adicionado à tela inicial!');
+    });
+
+    const closeHelp = () => {
+      if (modalHelp) modalHelp.style.display = 'none';
+    };
+
+    const btnCloseX = document.getElementById('btnCloseInstallX');
+    const btnCloseOk = document.getElementById('btnCloseInstallOk');
+    if (btnCloseX) btnCloseX.addEventListener('click', closeHelp);
+    if (btnCloseOk) btnCloseOk.addEventListener('click', closeHelp);
+    if (modalHelp) {
+      modalHelp.addEventListener('click', (e) => {
+        if (e.target.id === 'modalInstallHelp') closeHelp();
+      });
+    }
+
+    btnInstall.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const choice = await deferredPrompt.userChoice.catch(() => ({ outcome: 'dismissed' }));
+        deferredPrompt = null;
+        if (choice && choice.outcome === 'accepted') {
+          btnInstall.style.display = 'none';
+        }
+        return;
+      }
+      if (iosBox) iosBox.style.display = isIos ? 'block' : 'none';
+      if (androidBox) androidBox.style.display = isIos ? 'none' : 'block';
+      if (modalHelp) modalHelp.style.display = 'flex';
+    });
+  }
+
   initEvents();
+  initPwaInstall();
   initData();
 })();

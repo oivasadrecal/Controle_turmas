@@ -4,9 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Minha Escala</title>
-  <link rel="icon" type="image/png" href="favicon.png?v=20261206c" />
-  <link rel="apple-touch-icon" href="favicon.png?v=20261206c" />
-  <link rel="stylesheet" href="escala.css?v=20261206b" />
+  <link rel="icon" type="image/png" href="favicon.png?v=20261206d" />
+  <link rel="apple-touch-icon" sizes="192x192" href="icon-escala-192.png?v=20261206d" />
+  <link rel="manifest" href="manifest-escala.json?v=20261206d" />
+  <meta name="theme-color" content="#009a93" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Minha Escala" />
+  <link rel="stylesheet" href="escala.css?v=20261206d" />
 </head>
 <body>
   <header class="portal-topbar">
@@ -16,7 +22,10 @@
         <span>Portal do Colaborador</span>
       </div>
     </div>
-    <button type="button" id="btnSwitchUser" class="btn btn-outline btn-sm" style="display:none;">Trocar matrícula</button>
+    <div class="portal-topbar-actions">
+      <button type="button" id="btnInstallApp" class="btn btn-install btn-sm" style="display:none;">📲 Instalar App</button>
+      <button type="button" id="btnSwitchUser" class="btn btn-outline btn-sm" style="display:none;">Trocar matrícula</button>
+    </div>
   </header>
 
   <main class="portal-main">
@@ -154,6 +163,44 @@
     </div>
   </div>
 
+  <!-- Modal: Instruções para adicionar ícone no celular -->
+  <div id="modalInstallHelp" class="modal-backdrop" style="display:none;">
+    <div class="modal-card modal-install-card">
+      <div class="modal-header">
+        <h3>📲 Colocar Ícone no Celular</h3>
+        <button type="button" class="modal-close" id="btnCloseInstallX">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="install-preview-row">
+          <img src="icon-escala-192.png?v=20261206d" alt="Ícone Minha Escala" class="install-preview-icon" />
+          <div>
+            <strong>Minha Escala</strong>
+            <div style="font-size:12px;color:#64748b;">Acesso rápido direto da tela inicial do celular</div>
+          </div>
+        </div>
+        <div id="installStepsIos" class="install-steps-box" style="display:none;">
+          <p class="install-os-title">No iPhone / iPad (Safari):</p>
+          <ol class="install-steps-list">
+            <li>Toque no botão <strong>Compartilhar</strong> (quadrado com seta para cima <strong>⬆️</strong>) na barra inferior do Safari.</li>
+            <li>Role as opções e toque em <strong>Adicionar à Tela de Início</strong>.</li>
+            <li>Toque em <strong>Adicionar</strong> no canto superior direito.</li>
+          </ol>
+        </div>
+        <div id="installStepsAndroid" class="install-steps-box" style="display:none;">
+          <p class="install-os-title">No Android (Chrome):</p>
+          <ol class="install-steps-list">
+            <li>Toque nos <strong>3 pontinhos (⋮)</strong> no canto superior direito do navegador.</li>
+            <li>Toque em <strong>Instalar aplicativo</strong> ou <strong>Adicionar à tela inicial</strong>.</li>
+            <li>Confirme tocando em <strong>Instalar</strong> / <strong>Adicionar</strong>.</li>
+          </ol>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary btn-sm" id="btnCloseInstallOk">Entendi</button>
+      </div>
+    </div>
+  </div>
+
   <datalist id="listAllColabs"></datalist>
   <datalist id="listSwapTargets"></datalist>
 
@@ -161,8 +208,8 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="js/initialData.js?v=20261205n"></script>
-  <script src="js/firebase.js?v=20261205n"></script>
-  <script src="js/escala.js?v=20261205n"></script>
+  <script src="js/initialData.js?v=20261206d"></script>
+  <script src="js/firebase.js?v=20261206d"></script>
+  <script src="js/escala.js?v=20261206d"></script>
 </body>
 </html>
