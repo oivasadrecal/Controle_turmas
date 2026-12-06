@@ -42,22 +42,8 @@ body {
   gap: 10px;
 }
 
-.light-logo {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.light-word {
-  font-size: 21px;
-  font-weight: 800;
-  color: var(--teal);
-  letter-spacing: -0.4px;
-}
-
 .portal-title-wrap {
-  border-left: 1px solid #cbd5e1;
-  padding-left: 10px;
+  padding-left: 0;
 }
 
 .portal-title-wrap h1 {

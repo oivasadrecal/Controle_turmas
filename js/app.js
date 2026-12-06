@@ -4538,7 +4538,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
             body: JSON.stringify({
-              _subject: 'Teste / Ativacao - Controle de Turmas (Light)',
+              _subject: 'Teste / Ativacao - Controle de Turmas',
               _template: 'table',
               _captcha: 'false',
               Mensagem: 'Teste de recebimento de solicitacoes de troca do Portal do Colaborador.',
