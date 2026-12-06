@@ -367,12 +367,20 @@
           <hr class="divider" />
 
           <div class="card-header">
-            <h3>Portal do Colaborador, Linhas Vazias e Backup</h3>
+            <h3>Portal do Colaborador, E-mail de Trocas e Backup</h3>
           </div>
           <div class="form-row-inline">
             <label for="cfgEmailTrocas">E-mail para receber pedidos de troca:</label>
-            <input type="email" id="cfgEmailTrocas" class="input-sm" style="width:240px;" placeholder="ex: gestao@empresa.com" />
-            <a href="escala.html" target="_blank" class="btn btn-auto-sm" style="text-decoration:none;">🪪 Abrir Portal do Colaborador</a>
+            <input type="email" id="cfgEmailTrocas" class="input-sm" style="width:230px;" placeholder="ex: gestao@empresa.com" />
+            <button type="button" id="btnTestEmailTrocas" class="btn btn-outline-sm" title="Envia um e-mail de ativação/teste pelo FormSubmit para confirmar que está chegando na sua caixa">📧 Ativar / Testar E-mail</button>
+            <a href="escala.html" target="_blank" class="btn btn-auto-sm" style="text-decoration:none;">🪪 Abrir Portal</a>
+          </div>
+          <div id="trocasRecebidasWrap" style="margin:10px 0 14px;">
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+              <strong style="font-size:12.5px;color:#1f3864;">🔄 Solicitações de Troca Recebidas (<span id="countTrocasRecebidas">0</span>)</strong>
+              <button type="button" id="btnRefreshTrocas" class="btn btn-outline-sm">↻ Atualizar</button>
+            </div>
+            <div id="listTrocasRecebidas" class="escala24h-list" style="max-height:190px;"></div>
           </div>
           <div class="form-row-inline">
             <label for="cfgLinhasVazias">Quantidade de linhas na escala vazia:</label>
@@ -732,10 +740,10 @@
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="js/initialData.js?v=20261205g"></script>
-  <script src="js/xlsx.js?v=20261205g"></script>
-  <script src="js/whatsappPrint.js?v=20261205g"></script>
-  <script src="js/firebase.js?v=20261205g"></script>
-  <script src="js/app.js?v=20261205g"></script>
+  <script src="js/initialData.js?v=20261205n"></script>
+  <script src="js/xlsx.js?v=20261205n"></script>
+  <script src="js/whatsappPrint.js?v=20261205n"></script>
+  <script src="js/firebase.js?v=20261205n"></script>
+  <script src="js/app.js?v=20261205n"></script>
 </body>
 </html>

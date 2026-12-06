@@ -2746,6 +2746,61 @@
     document.getElementById('cfgLinhasVazias').value = (db.config && db.config.linhasVaziasPadrao) || 13;
     const emailEl = document.getElementById('cfgEmailTrocas');
     if (emailEl) emailEl.value = (db.config && db.config.emailTrocas) || '';
+    loadAndRenderTrocasRecebidas();
+  }
+
+  async function loadAndRenderTrocasRecebidas() {
+    const listEl = document.getElementById('listTrocasRecebidas');
+    const countEl = document.getElementById('countTrocasRecebidas');
+    if (!listEl || !countEl) return;
+
+    if (!window.firebase || !window.firebase.apps || window.firebase.apps.length === 0) {
+      countEl.textContent = '0';
+      listEl.innerHTML = '<span class="muted-text">Conecte ao Firebase para visualizar solicitações de troca.</span>';
+      return;
+    }
+    try {
+      const fs = window.firebase.apps[0].firestore();
+      const snap = await fs.collection('controle_turmas').doc('solicitacoes_troca').get();
+      const itens = snap.exists && Array.isArray(snap.data().itens) ? [...snap.data().itens].reverse() : [];
+      countEl.textContent = itens.length;
+      if (itens.length === 0) {
+        listEl.innerHTML = '<span class="muted-text">Nenhuma solicitação de troca recebida ainda.</span>';
+        return;
+      }
+      listEl.innerHTML = itens
+        .map((it) => {
+          const emailTag = it.emailEnviado
+            ? `<span class="rev-badge-on">E-mail OK</span>`
+            : it.emailRetorno
+              ? `<span class="rev-badge-off" title="${escapeHtml(it.emailRetorno)}">E-mail pendente</span>`
+              : '';
+          return `
+          <div class="segsex-item">
+            <div class="escala24h-item-info">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <strong>${escapeHtml(it.solicitanteNome)}</strong>
+                <small>(${escapeHtml(it.solicitanteMatricula || '')})</small>
+                <span class="status-badge shift-m">${escapeHtml(it.tipoLabel || it.tipo)}</span>
+                ${emailTag}
+              </div>
+              <div class="escala24h-item-meta">
+                <span>Plantão: <strong>${escapeHtml(formatDateBr(it.dataOrigem))}</strong> (${escapeHtml(it.turnoOrigem || '')}) → Trocar para: <strong>${escapeHtml(formatDateBr(it.dataDestino))}</strong></span>
+                <span>• Com: <strong>${escapeHtml(it.alvo || '—')}</strong></span>
+                ${it.contato ? `<span>• Contato: ${escapeHtml(it.contato)}</span>` : ''}
+                ${it.observacao ? `<span>• Obs: <em>${escapeHtml(it.observacao)}</em></span>` : ''}
+              </div>
+            </div>
+            <div class="escala24h-item-actions">
+              <button type="button" class="icon-btn del" data-del-troca="${escapeHtml(it.id)}" title="Remover solicitação">✕</button>
+            </div>
+          </div>`;
+        })
+        .join('');
+    } catch (err) {
+      console.error('Erro ao carregar solicitações de troca:', err);
+      listEl.innerHTML = '<span class="muted-text">Erro ao carregar solicitações.</span>';
+    }
   }
 
   function renderAllTabs() {
@@ -4464,6 +4519,75 @@
       if (emailEl) db.config.emailTrocas = emailEl.value.trim();
       await persistDb(false);
     });
+
+    const btnTestEmailTrocas = document.getElementById('btnTestEmailTrocas');
+    if (btnTestEmailTrocas) {
+      btnTestEmailTrocas.addEventListener('click', async () => {
+        const emailEl = document.getElementById('cfgEmailTrocas');
+        const email = emailEl ? emailEl.value.trim() : '';
+        if (!email || !email.includes('@')) {
+          showToast('Digite um e-mail válido antes de testar.');
+          return;
+        }
+        db.config.emailTrocas = email;
+        await persistDb(true);
+        btnTestEmailTrocas.disabled = true;
+        btnTestEmailTrocas.textContent = 'Enviando...';
+        try {
+          const resp = await fetch(`https://formsubmit.co/ajax/${email}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+            body: JSON.stringify({
+              _subject: 'Teste / Ativacao - Controle de Turmas (Light)',
+              _template: 'table',
+              _captcha: 'false',
+              Mensagem: 'Teste de recebimento de solicitacoes de troca do Portal do Colaborador.',
+              Data: formatDateBr(getLocalTodayIso()),
+            }),
+          });
+          const json = await resp.json().catch(() => ({}));
+          if (resp.ok && (json.success === 'true' || json.success === true)) {
+            alert(`✅ E-mail de teste enviado para ${email}!\n\nVerifique sua caixa de entrada (ou Spam).`);
+          } else {
+            alert(
+              `📧 Retorno do FormSubmit para ${email}:\n\n${json.message || 'HTTP ' + resp.status}\n\nSe for a 1ª vez, abra seu Gmail (confira também Spam / Promoções) e clique no botão "Activate Form" do e-mail enviado pelo FormSubmit!`
+            );
+          }
+        } catch (err) {
+          alert('Erro de conexão ao testar e-mail: ' + (err && err.message ? err.message : err));
+        } finally {
+          btnTestEmailTrocas.disabled = false;
+          btnTestEmailTrocas.textContent = '📧 Ativar / Testar E-mail';
+        }
+      });
+    }
+
+    const btnRefreshTrocas = document.getElementById('btnRefreshTrocas');
+    if (btnRefreshTrocas) {
+      btnRefreshTrocas.addEventListener('click', loadAndRenderTrocasRecebidas);
+    }
+
+    const listTrocasEl = document.getElementById('listTrocasRecebidas');
+    if (listTrocasEl) {
+      listTrocasEl.addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-del-troca]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-del-troca');
+        if (!confirm('Remover esta solicitação de troca?')) return;
+        try {
+          const fs = window.firebase.apps[0].firestore();
+          const docRef = fs.collection('controle_turmas').doc('solicitacoes_troca');
+          const snap = await docRef.get();
+          const prev = snap.exists && Array.isArray(snap.data().itens) ? snap.data().itens : [];
+          await docRef.set({ atualizadoEm: new Date().toISOString(), itens: prev.filter((x) => x.id !== id) });
+          loadAndRenderTrocasRecebidas();
+          showToast('Solicitação removida.');
+        } catch (err) {
+          console.error(err);
+          showToast('Erro ao remover solicitação.');
+        }
+      });
+    }
 
     const btnLinkLocalFile = document.getElementById('btnLinkLocalFile');
     if (btnLinkLocalFile) {

@@ -859,28 +859,31 @@
 
   async function sendSwapEmailIfConfigured(payload) {
     const emailDestino = db && db.config && String(db.config.emailTrocas || '').trim();
-    if (!emailDestino) return { sent: false, configured: false };
+    if (!emailDestino) return { sent: false, configured: false, message: 'E-mail não configurado' };
     try {
-      const resp = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(emailDestino)}`, {
+      const resp = await fetch(`https://formsubmit.co/ajax/${emailDestino}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify({
-          _subject: `Solicitação de Troca (${payload.tipoLabel}) — ${payload.solicitanteNome}`,
+          _subject: `Solicitacao de Troca (${payload.tipoLabel}) - ${payload.solicitanteNome}`,
           _template: 'table',
+          _captcha: 'false',
           Solicitante: `${payload.solicitanteNome} (${payload.solicitanteMatricula})`,
-          'Tipo de Troca': payload.tipoLabel,
-          'Parceiro da Dupla': payload.parceiro || '—',
-          'Data do Plantão Original': `${formatDateBr(payload.dataOrigem)} (${getWeekdayName(payload.dataOrigem)}) — ${payload.turnoOrigem}`,
-          'Data que vai Trabalhar no Lugar': `${formatDateBr(payload.dataDestino)} (${getWeekdayName(payload.dataDestino)})`,
-          'Trocar Com': payload.alvo,
-          'Contato do Solicitante': payload.contato || 'Não informado',
-          Observação: payload.observacao || '—',
+          Tipo_de_Troca: payload.tipoLabel,
+          Parceiro_da_Dupla: payload.parceiro || '-',
+          Data_do_Plantao: `${formatDateBr(payload.dataOrigem)} (${getWeekdayName(payload.dataOrigem)}) - ${payload.turnoOrigem}`,
+          Data_da_Troca: `${formatDateBr(payload.dataDestino)} (${getWeekdayName(payload.dataDestino)})`,
+          Trocar_Com: payload.alvo,
+          Contato: payload.contato || 'Nao informado',
+          Observacao: payload.observacao || '-',
         }),
       });
-      return { sent: resp.ok, configured: true };
+      const json = await resp.json().catch(() => ({}));
+      const ok = resp.ok && (json.success === 'true' || json.success === true);
+      return { sent: ok, configured: true, message: json.message || (ok ? 'Enviado' : `HTTP ${resp.status}`) };
     } catch (err) {
       console.error('Erro ao enviar e-mail da troca:', err);
-      return { sent: false, configured: true };
+      return { sent: false, configured: true, message: String(err && err.message ? err.message : err) };
     }
   }
 
@@ -1028,10 +1031,10 @@
         observacao,
       };
 
-      await Promise.all([
-        saveSwapRequestToFirebase(payload),
-        sendSwapEmailIfConfigured(payload),
-      ]);
+      const emailRes = await sendSwapEmailIfConfigured(payload);
+      payload.emailEnviado = Boolean(emailRes.sent);
+      payload.emailRetorno = emailRes.message || '';
+      await saveSwapRequestToFirebase(payload);
 
       btn.disabled = false;
       btn.textContent = '📨 Enviar Solicitação de Troca';
