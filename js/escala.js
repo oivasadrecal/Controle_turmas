@@ -223,8 +223,84 @@
     return { works: false, guarda: null, code: 'F', reason: 'FOLGA', short: 'FOLGA', faixa: '' };
   }
 
+  function normText(str) {
+    return String(str == null ? '' : str)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .toUpperCase();
+  }
+
+  function getGestorRecords() {
+    if (!db || !db.config) return [];
+    const list = [];
+    const campoEscala = db.config.gestoresCampoEscala || {};
+    (db.config.gestoresCampo || []).forEach((nome) => {
+      const cfg = campoEscala[nome];
+      list.push({
+        isGestor: true,
+        gestorTipo: 'CAMPO',
+        cargo: 'Gestor de Campo',
+        matricula: `GESTOR_CAMPO:${nome}`,
+        nome,
+        apelido: '',
+        guarda: 'MANHÃ',
+        ativo: true,
+        status: 'ATIVO',
+        escalaDefinida: Boolean(cfg && cfg.definida && cfg.dataBase),
+        escala: {
+          tipo: '4X2_24H',
+          dataBase: (cfg && cfg.dataBase) || selectedDate,
+          offset: (cfg && Number(cfg.offset)) || 0,
+        },
+      });
+    });
+
+    const apoioEscala = db.config.gestoresApoioEscala || {};
+    (db.config.gestoresApoio || []).forEach((nome) => {
+      const cfg = apoioEscala[nome];
+      list.push({
+        isGestor: true,
+        gestorTipo: 'APOIO',
+        cargo: 'Gestor de Apoio',
+        matricula: `GESTOR_APOIO:${nome}`,
+        nome,
+        apelido: '',
+        guarda: 'MANHÃ',
+        ativo: true,
+        status: 'ATIVO',
+        escalaDefinida: Boolean(cfg && cfg.definida && cfg.dataBase),
+        escala: {
+          tipo: (cfg && cfg.ciclo) || '4X2_MT',
+          dataBase: (cfg && cfg.dataBase) || selectedDate,
+          offset: (cfg && Number(cfg.offset)) || 0,
+        },
+      });
+    });
+
+    return list;
+  }
+
   function findPartnerOnDate(colab, dateIso, guarda) {
-    if (!db || !Array.isArray(db.duplasPadrao) || !colab) return null;
+    if (!db || !colab) return null;
+
+    // For Gestores de Campo / Apoio, check if another gestor of the same role shares this guarda (guarda compartilhada)
+    if (colab.isGestor) {
+      const peers = getGestorRecords().filter(
+        (g) => g.gestorTipo === colab.gestorTipo && g.nome !== colab.nome
+      );
+      const shared = peers.filter((p) => {
+        const sh = getColaboradorShift(p, dateIso);
+        return sh.works && sh.guarda === guarda;
+      });
+      return {
+        partnerName: shared.map((p) => p.nome).join(' / '),
+        auto: '',
+        viaturaOfs: '',
+      };
+    }
+
+    if (!Array.isArray(db.duplasPadrao)) return null;
     for (let i = 0; i < db.duplasPadrao.length; i++) {
       const d = db.duplasPadrao[i];
       if (Array.isArray(d.membros) && d.membros.length >= 3) {
@@ -262,28 +338,39 @@
 
   function findColaborador(inputVal) {
     if (!inputVal || !db) return null;
-    const raw = String(inputVal).trim().toUpperCase();
-    if (!raw) return null;
+    const rawTrim = String(inputVal).trim();
+    if (!rawTrim) return null;
 
+    const gestores = getGestorRecords();
+    const allPeople = [...(db.colaboradores || []), ...gestores];
+
+    // Direct match by synthetic gestor key (used in localStorage)
+    const byKey = gestores.find((g) => g.matricula === rawTrim);
+    if (byKey) return byKey;
+
+    const raw = normText(rawTrim);
     const parenMatch = raw.match(/\((\d+)\)\s*$/);
     if (parenMatch) {
-      const byMat = db.colaboradores.find((c) => c.matricula === parenMatch[1]);
+      const byMat = (db.colaboradores || []).find((c) => c.matricula === parenMatch[1]);
       if (byMat) return byMat;
     }
 
-    let found = db.colaboradores.find((c) => c.matricula.toUpperCase() === raw);
+    // Strip optional " — GESTOR DE CAMPO" / " — GESTOR DE APOIO" suffix
+    const stripped = raw.replace(/\s*[—-]\s*GESTOR DE (CAMPO|APOIO)\s*$/, '').trim();
+
+    let found = allPeople.find((c) => normText(c.matricula) === stripped);
     if (found) return found;
 
-    found = db.colaboradores.find(
-      (c) => c.nome.toUpperCase() === raw || (c.apelido && c.apelido.toUpperCase() === raw)
+    found = allPeople.find(
+      (c) => normText(c.nome) === stripped || (c.apelido && normText(c.apelido) === stripped)
     );
     if (found) return found;
 
-    const matches = db.colaboradores.filter(
+    const matches = allPeople.filter(
       (c) =>
-        c.nome.toUpperCase().includes(raw) ||
-        (c.apelido && c.apelido.toUpperCase().includes(raw)) ||
-        c.matricula.includes(raw)
+        normText(c.nome).includes(stripped) ||
+        (c.apelido && normText(c.apelido).includes(stripped)) ||
+        (!c.isGestor && c.matricula.includes(stripped))
     );
     if (matches.length === 1) return matches[0];
     return null;
@@ -439,22 +526,33 @@
     const myName = displayColabName(colab);
     const partnerName = partnerInfo && partnerInfo.partnerName ? partnerInfo.partnerName : '';
 
+    const roleLbl1 = colab.isGestor ? `👔 ${colab.cargo}` : '👷 Colaborador 1';
+    const roleLbl2 = colab.isGestor ? `👔 Guarda Compartilhada` : '👷 Colaborador 2';
+    const duplaColsHtml = colab.isGestor && !partnerName
+      ? `<div class="hero-dupla-box" style="grid-template-columns:1fr;">
+           <div class="hero-dupla-col">
+             <small>${escapeHtml(roleLbl1)}</small>
+             <strong>${escapeHtml(myName)}</strong>
+           </div>
+         </div>`
+      : `<div class="hero-dupla-box">
+           <div class="hero-dupla-col">
+             <small>${escapeHtml(roleLbl1)}</small>
+             <strong>${escapeHtml(myName)}</strong>
+           </div>
+           <div class="hero-dupla-col">
+             <small>${escapeHtml(roleLbl2)}</small>
+             <strong>${partnerName ? escapeHtml(partnerName) : 'Sem parceiro definido'}</strong>
+           </div>
+         </div>`;
+
     hero.className = `hero-card ${themeCls}`;
     hero.innerHTML = `
       <div>
         <div class="hero-kicker">${isRealToday ? 'HOJE • ' : ''}${escapeHtml(weekday)}, ${escapeHtml(dateBr)}</div>
         <h2 class="hero-shift-title">${icon} Plantão: ${escapeHtml(sh.guarda)} <small style="font-size:13px;opacity:0.85;">(${escapeHtml(sh.short)})</small></h2>
         <div class="hero-time-big">🕒 Horário: ${escapeHtml(sh.faixa)}${partnerInfo && partnerInfo.auto ? ` <span style="font-size:13px;font-weight:600;margin-left:8px;">• 🚐 Auto ${escapeHtml(partnerInfo.auto)}</span>` : ''}</div>
-        <div class="hero-dupla-box">
-          <div class="hero-dupla-col">
-            <small>👷 Colaborador 1</small>
-            <strong>${escapeHtml(myName)}</strong>
-          </div>
-          <div class="hero-dupla-col">
-            <small>👷 Colaborador 2</small>
-            <strong>${partnerName ? escapeHtml(partnerName) : 'Sem parceiro definido'}</strong>
-          </div>
-        </div>
+        ${duplaColsHtml}
       </div>
     `;
     if (scheduleCard) scheduleCard.style.display = 'block';
@@ -519,6 +617,16 @@
       const partnerInfo = findPartnerOnDate(colab, dIso, sh.guarda);
       const partnerName = partnerInfo && partnerInfo.partnerName ? partnerInfo.partnerName : '';
 
+      const pIcon = colab.isGestor ? '👔' : '👷';
+      const membersHtml = colab.isGestor && !partnerName
+        ? `<div class="dupla-members-line" style="grid-template-columns:1fr;">
+             <span class="member-pill is-me">${pIcon} ${escapeHtml(myName)}</span>
+           </div>`
+        : `<div class="dupla-members-line">
+             <span class="member-pill is-me">${pIcon} ${escapeHtml(myName)}</span>
+             <span class="member-pill">${pIcon} ${partnerName ? escapeHtml(partnerName) : '—'}</span>
+           </div>`;
+
       return `
         <div class="day-row ${isSelected ? 'is-today' : ''}">
           <div class="day-date-col">
@@ -527,10 +635,7 @@
           </div>
           <div class="day-shift-col">
             <span class="shift-tag ${tagCls}">${icon} ${escapeHtml(sh.short)} • 🕒 ${escapeHtml(sh.faixa)}</span>
-            <div class="dupla-members-line">
-              <span class="member-pill is-me">👷 ${escapeHtml(myName)}</span>
-              <span class="member-pill">👷 ${partnerName ? escapeHtml(partnerName) : '—'}</span>
-            </div>
+            ${membersHtml}
           </div>
         </div>
       `;
@@ -554,7 +659,9 @@
     document.getElementById('btnSwitchUser').style.display = 'inline-flex';
 
     document.getElementById('colabNomeTitle').textContent = colab.nome;
-    document.getElementById('colabInfoSub').textContent = `Matrícula: ${colab.matricula} • ${getEscalaLabel(colab)}`;
+    document.getElementById('colabInfoSub').textContent = colab.isGestor
+      ? `${colab.cargo} • ${getEscalaLabel(colab)}`
+      : `Matrícula: ${colab.matricula} • ${getEscalaLabel(colab)}`;
     document.getElementById('portalDateInput').value = selectedDate;
     document.getElementById('portalDateReadable').textContent = `${getWeekdayName(selectedDate)}, ${formatDateBr(selectedDate)}`;
 
@@ -600,12 +707,16 @@
       });
       dl.innerHTML = opts.join('');
     } else {
-      lblEl.textContent = 'Com qual colaborador deseja trocar? *';
+      lblEl.textContent = activeColab.isGestor ? `Com qual ${activeColab.cargo} deseja trocar? *` : 'Com qual colaborador deseja trocar? *';
       noteEl.style.display = 'none';
-      dl.innerHTML = (db.colaboradores || [])
-        .filter((c) => c.matricula !== activeColab.matricula)
-        .map((c) => `<option value="${escapeHtml(displayColabName(c))} (${escapeHtml(c.matricula)})"></option>`)
-        .join('');
+      const targets = activeColab.isGestor
+        ? getGestorRecords()
+            .filter((g) => g.gestorTipo === activeColab.gestorTipo && g.nome !== activeColab.nome)
+            .map((g) => `<option value="${escapeHtml(g.nome)}">${escapeHtml(g.cargo)}</option>`)
+        : (db.colaboradores || [])
+            .filter((c) => c.matricula !== activeColab.matricula)
+            .map((c) => `<option value="${escapeHtml(displayColabName(c))} (${escapeHtml(c.matricula)})"></option>`);
+      dl.innerHTML = targets.join('');
     }
   }
 
@@ -672,10 +783,14 @@
   }
 
   function populateAllColabsDatalist() {
-    if (!db || !Array.isArray(db.colaboradores)) return;
-    document.getElementById('listAllColabs').innerHTML = db.colaboradores
-      .map((c) => `<option value="${escapeHtml(c.matricula)}">${escapeHtml(c.nome)}</option>`)
-      .join('');
+    if (!db) return;
+    const colabOpts = (db.colaboradores || []).map(
+      (c) => `<option value="${escapeHtml(c.matricula)}">${escapeHtml(c.nome)}</option>`
+    );
+    const gestorOpts = getGestorRecords().map(
+      (g) => `<option value="${escapeHtml(g.nome)}">${escapeHtml(g.cargo)}</option>`
+    );
+    document.getElementById('listAllColabs').innerHTML = [...colabOpts, ...gestorOpts].join('');
   }
 
   async function initData() {
@@ -798,7 +913,7 @@
         id: `troca-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         criadoEm: new Date().toISOString(),
         status: 'EM_ANALISE',
-        solicitanteMatricula: activeColab.matricula,
+        solicitanteMatricula: activeColab.isGestor ? activeColab.cargo : activeColab.matricula,
         solicitanteNome: activeColab.nome,
         tipo,
         tipoLabel: tipo === 'DUPLA' ? 'Troca com a Dupla' : 'Troca Individual (1 pessoa)',
