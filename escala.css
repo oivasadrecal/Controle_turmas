@@ -272,54 +272,66 @@ body {
 }
 
 .hero-dupla-box {
-  margin-top: 8px;
-  padding: 9px 12px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(15, 23, 42, 0.12);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
+  margin-top: 10px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
 }
 
-.hero-card.theme-noite .hero-dupla-box {
+.hero-dupla-col {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hero-dupla-col small {
+  font-size: 11px;
+  opacity: 0.78;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.hero-dupla-col strong {
+  font-size: 13.5px;
+}
+
+.hero-card.theme-noite .hero-dupla-col {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.22);
   color: #f8fafc;
 }
 
 .dupla-members-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
   margin-top: 4px;
 }
 
 .member-pill {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
   background: #e8f0fe;
   color: #1e3a8a;
   border: 1px solid #bfdbfe;
-  padding: 3px 9px;
+  padding: 5px 9px;
   border-radius: 7px;
   font-size: 12px;
   font-weight: 700;
+  min-width: 0;
 }
 
 .member-pill.is-me {
   background: #ccfbf1;
   color: #115e59;
   border-color: #5eead4;
-}
-
-.member-plus {
-  font-weight: 800;
-  color: #64748b;
-  font-size: 12px;
 }
 
 /* Hero Card - TODAY */
@@ -527,7 +539,7 @@ body {
 
 .day-row {
   display: grid;
-  grid-template-columns: 126px 1fr auto;
+  grid-template-columns: 126px 1fr;
   align-items: center;
   gap: 12px;
   padding: 11px 16px;
@@ -842,11 +854,10 @@ body {
 
 @media (max-width: 600px) {
   .day-row {
-    grid-template-columns: 1fr auto;
-    gap: 8px;
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
   .day-date-col {
-    grid-column: 1 / -1;
     flex-direction: row;
     align-items: baseline;
     gap: 8px;

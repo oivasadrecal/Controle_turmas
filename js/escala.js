@@ -412,17 +412,11 @@
     const isRealToday = selectedDate === realTodayIso;
 
     if (!sh.works && sh.reason === 'FOLGA') {
-      const nextWork = findNextWorkDay(colab, selectedDate);
-      const nextText = nextWork
-        ? `Próximo plantão: <strong>${getWeekdayName(nextWork.dateIso)}, ${formatDateBr(nextWork.dateIso)}</strong> — <strong>${escapeHtml(nextWork.sh.guarda)}</strong> (${escapeHtml(nextWork.sh.faixa)})`
-        : 'Sem próximo plantão previsto nos próximos 30 dias.';
-
       hero.className = 'hero-card theme-folga';
       hero.innerHTML = `
         <div class="folga-pill">🏖️ ${isRealToday ? 'HOJE • ' : ''}${escapeHtml(weekday)}, ${escapeHtml(dateBr)} • ${escapeHtml(sh.short)}</div>
         <div class="beach-scene-wrap">${buildBeachSvg()}</div>
         <h2>Você está de folga. Aproveite seu dia.</h2>
-        <div class="hero-next-shift">${nextText}</div>
       `;
       if (scheduleCard) scheduleCard.style.display = 'none';
       return false;
@@ -447,19 +441,19 @@
 
     hero.className = `hero-card ${themeCls}`;
     hero.innerHTML = `
-      <div class="hero-work-grid">
-        <div style="flex:1;min-width:240px;">
-          <div class="hero-kicker">${isRealToday ? 'HOJE • ' : ''}${escapeHtml(weekday)}, ${escapeHtml(dateBr)}</div>
-          <h2 class="hero-shift-title">${icon} Plantão: ${escapeHtml(sh.guarda)} <small style="font-size:13px;opacity:0.85;">(${escapeHtml(sh.short)})</small></h2>
-          <div class="hero-time-big">🕒 Horário: ${escapeHtml(sh.faixa)}</div>
-          <div class="hero-dupla-box">
-            <div><strong>👷 Colaborador 1:</strong> ${escapeHtml(myName)} <small>(${escapeHtml(colab.matricula)})</small></div>
-            <div><strong>👷 Colaborador 2:</strong> ${partnerName ? escapeHtml(partnerName) : '<span style="opacity:0.75;">Sem parceiro definido</span>'}</div>
-            ${partnerInfo && partnerInfo.auto ? `<div><strong>🚐 Auto / Viatura:</strong> ${escapeHtml(partnerInfo.auto)}${partnerInfo.viaturaOfs ? ` (${escapeHtml(partnerInfo.viaturaOfs)})` : ''}</div>` : ''}
+      <div>
+        <div class="hero-kicker">${isRealToday ? 'HOJE • ' : ''}${escapeHtml(weekday)}, ${escapeHtml(dateBr)}</div>
+        <h2 class="hero-shift-title">${icon} Plantão: ${escapeHtml(sh.guarda)} <small style="font-size:13px;opacity:0.85;">(${escapeHtml(sh.short)})</small></h2>
+        <div class="hero-time-big">🕒 Horário: ${escapeHtml(sh.faixa)}${partnerInfo && partnerInfo.auto ? ` <span style="font-size:13px;font-weight:600;margin-left:8px;">• 🚐 Auto ${escapeHtml(partnerInfo.auto)}</span>` : ''}</div>
+        <div class="hero-dupla-box">
+          <div class="hero-dupla-col">
+            <small>👷 Colaborador 1</small>
+            <strong>${escapeHtml(myName)}</strong>
           </div>
-        </div>
-        <div>
-          <button type="button" class="btn btn-swap" data-open-swap-date="${escapeHtml(selectedDate)}">🔄 Solicitar Troca</button>
+          <div class="hero-dupla-col">
+            <small>👷 Colaborador 2</small>
+            <strong>${partnerName ? escapeHtml(partnerName) : 'Sem parceiro definido'}</strong>
+          </div>
         </div>
       </div>
     `;
@@ -467,20 +461,48 @@
     return true;
   }
 
+  function getCurrentShiftBlockDates(colab, refDateIso) {
+    const refSh = getColaboradorShift(colab, refDateIso);
+    if (!refSh.works) return [];
+    const targetGuarda = refSh.guarda;
+
+    // Walk backward to find the 1st day of this same consecutive shift block
+    let startIso = refDateIso;
+    for (let b = 1; b <= 6; b++) {
+      const prevIso = addDaysIso(refDateIso, -b);
+      const prevSh = getColaboradorShift(colab, prevIso);
+      if (prevSh.works && prevSh.guarda === targetGuarda) {
+        startIso = prevIso;
+      } else {
+        break;
+      }
+    }
+
+    // Walk forward from startIso through all consecutive days of this same shift block
+    const block = [];
+    for (let f = 0; f < 7; f++) {
+      const dIso = addDaysIso(startIso, f);
+      const sh = getColaboradorShift(colab, dIso);
+      if (sh.works && sh.guarda === targetGuarda) {
+        block.push({ dateIso: dIso, sh });
+      } else {
+        break;
+      }
+    }
+    return block;
+  }
+
   function renderScheduleList(colab) {
     const container = document.getElementById('dayList');
-    const fromLbl = document.getElementById('scheduleFromLabel');
-    if (fromLbl) fromLbl.textContent = formatDateBr(selectedDate);
-
-    const rows = [];
+    const titleEl = document.getElementById('scheduleCardTitle');
     const myName = displayColabName(colab);
+    const block = getCurrentShiftBlockDates(colab, selectedDate);
 
-    // Collect only the next 4 work days starting from selectedDate
-    for (let i = 0; i < 40 && rows.length < 4; i++) {
-      const dIso = addDaysIso(selectedDate, i);
-      const sh = getColaboradorShift(colab, dIso);
-      if (!sh.works) continue;
+    if (titleEl && block.length > 0) {
+      titleEl.textContent = `📅 Escala Atual — ${block.length} Dias de Trabalho (${block[0].sh.guarda})`;
+    }
 
+    const rows = block.map(({ dateIso: dIso, sh }) => {
       const weekday = getWeekdayName(dIso);
       const dateBr = formatDateBr(dIso);
       const isSelected = dIso === selectedDate;
@@ -497,7 +519,7 @@
       const partnerInfo = findPartnerOnDate(colab, dIso, sh.guarda);
       const partnerName = partnerInfo && partnerInfo.partnerName ? partnerInfo.partnerName : '';
 
-      rows.push(`
+      return `
         <div class="day-row ${isSelected ? 'is-today' : ''}">
           <div class="day-date-col">
             <strong>${escapeHtml(dateBr)}${isRealToday ? '<span class="today-chip">HOJE</span>' : ''}</strong>
@@ -507,19 +529,16 @@
             <span class="shift-tag ${tagCls}">${icon} ${escapeHtml(sh.short)} • 🕒 ${escapeHtml(sh.faixa)}</span>
             <div class="dupla-members-line">
               <span class="member-pill is-me">👷 ${escapeHtml(myName)}</span>
-              ${partnerName ? `<span class="member-plus">+</span><span class="member-pill">👷 ${escapeHtml(partnerName)}</span>` : ''}
+              <span class="member-pill">👷 ${partnerName ? escapeHtml(partnerName) : '—'}</span>
             </div>
           </div>
-          <div>
-            <button type="button" class="btn btn-outline btn-sm" data-open-swap-date="${escapeHtml(dIso)}">🔄 Trocar</button>
-          </div>
         </div>
-      `);
-    }
+      `;
+    });
 
     container.innerHTML = rows.length
       ? rows.join('')
-      : '<div style="padding:16px;text-align:center;color:#64748b;font-size:13px;">Nenhum dia de trabalho encontrado a partir desta data.</div>';
+      : '<div style="padding:16px;text-align:center;color:#64748b;font-size:13px;">Nenhum dia de trabalho nesta data.</div>';
   }
 
   function renderColabPortal(colab) {
