@@ -232,6 +232,49 @@
       .toUpperCase();
   }
 
+  function matchesGestorShortName(fullName, shortName) {
+    const colWords = normText(fullName).split(/\s+/).filter(Boolean);
+    const gestWords = normText(shortName).split(/\s+/).filter(Boolean);
+    if (colWords.length === 0 || gestWords.length < 2) return false;
+    if (colWords[0] !== gestWords[0]) return false;
+    return gestWords.every((w) => colWords.includes(w));
+  }
+
+  function enrichColaboradorIfGestor(colab) {
+    if (!colab || colab.isGestor || !db || !db.config) return colab;
+    const campoEscala = db.config.gestoresCampoEscala || {};
+    const gestoresCampo = db.config.gestoresCampo || [];
+    const matchedCampo = gestoresCampo.find((gn) => matchesGestorShortName(colab.nome, gn));
+    if (matchedCampo) {
+      const cfg = campoEscala[matchedCampo];
+      if (cfg && cfg.definida && cfg.dataBase) {
+        return {
+          ...colab,
+          isGestor: true,
+          gestorTipo: 'CAMPO',
+          gestorNome: matchedCampo,
+          cargo: 'Gestor de Campo',
+          escalaDefinida: true,
+          escala: {
+            tipo: '4X2_24H',
+            dataBase: cfg.dataBase,
+            offset: Number(cfg.offset) || 0,
+          },
+        };
+      }
+      if (!colab.escalaDefinida) {
+        return {
+          ...colab,
+          isGestor: true,
+          gestorTipo: 'CAMPO',
+          gestorNome: matchedCampo,
+          cargo: 'Gestor de Campo',
+        };
+      }
+    }
+    return colab;
+  }
+
   function getGestorRecords() {
     if (!db || !db.config) return [];
     const list = [];
@@ -241,6 +284,7 @@
       list.push({
         isGestor: true,
         gestorTipo: 'CAMPO',
+        gestorNome: nome,
         cargo: 'Gestor de Campo',
         matricula: `GESTOR_CAMPO:${nome}`,
         nome,
@@ -263,6 +307,7 @@
       list.push({
         isGestor: true,
         gestorTipo: 'APOIO',
+        gestorNome: nome,
         cargo: 'Gestor de Apoio',
         matricula: `GESTOR_APOIO:${nome}`,
         nome,
@@ -313,8 +358,9 @@
 
     // For Gestores de Campo / Apoio, check if another gestor of the same role shares this guarda (guarda compartilhada)
     if (colab.isGestor) {
+      const selfKey = colab.gestorNome || colab.nome;
       const peers = getGestorRecords().filter(
-        (g) => g.gestorTipo === colab.gestorTipo && g.nome !== colab.nome
+        (g) => g.gestorTipo === colab.gestorTipo && g.nome !== selfKey
       );
       const shared = peers.filter((p) => {
         const sh = getColaboradorShift(p, dateIso);
@@ -379,19 +425,19 @@
     const parenMatch = raw.match(/\((\d+)\)\s*$/);
     if (parenMatch) {
       const byMat = (db.colaboradores || []).find((c) => c.matricula === parenMatch[1]);
-      if (byMat) return byMat;
+      if (byMat) return enrichColaboradorIfGestor(byMat);
     }
 
     // Strip optional " — GESTOR DE CAMPO" / " — GESTOR DE APOIO" suffix
     const stripped = raw.replace(/\s*[—-]\s*GESTOR DE (CAMPO|APOIO)\s*$/, '').trim();
 
     let found = allPeople.find((c) => normText(c.matricula) === stripped);
-    if (found) return found;
+    if (found) return enrichColaboradorIfGestor(found);
 
     found = allPeople.find(
       (c) => normText(c.nome) === stripped || (c.apelido && normText(c.apelido) === stripped)
     );
-    if (found) return found;
+    if (found) return enrichColaboradorIfGestor(found);
 
     const matches = allPeople.filter(
       (c) =>
@@ -399,7 +445,15 @@
         (c.apelido && normText(c.apelido).includes(stripped)) ||
         (!c.isGestor && c.matricula.includes(stripped))
     );
-    if (matches.length === 1) return matches[0];
+    if (matches.length === 1) return enrichColaboradorIfGestor(matches[0]);
+    // If both the colaborador record and the synthetic gestor record matched the same person, prefer the enriched colaborador
+    if (matches.length === 2) {
+      const colRec = matches.find((m) => !m.isGestor);
+      const gesRec = matches.find((m) => m.isGestor);
+      if (colRec && gesRec && matchesGestorShortName(colRec.nome, gesRec.nome)) {
+        return enrichColaboradorIfGestor(colRec);
+      }
+    }
     return null;
   }
 
@@ -706,8 +760,9 @@
     document.getElementById('btnSwitchUser').style.display = 'inline-flex';
 
     document.getElementById('colabNomeTitle').textContent = colab.nome;
+    const hasRealMat = colab.matricula && !String(colab.matricula).startsWith('GESTOR_');
     document.getElementById('colabInfoSub').textContent = colab.isGestor
-      ? `${colab.cargo} • ${getEscalaLabel(colab)}`
+      ? `${hasRealMat ? `Matrícula: ${colab.matricula} • ` : ''}${colab.cargo} • ${getEscalaLabel(colab)}`
       : `Matrícula: ${colab.matricula} • ${getEscalaLabel(colab)}`;
     document.getElementById('portalDateInput').value = selectedDate;
     document.getElementById('portalDateReadable').textContent = `${getWeekdayName(selectedDate)}, ${formatDateBr(selectedDate)}`;
@@ -758,7 +813,7 @@
       noteEl.style.display = 'none';
       const targets = activeColab.isGestor
         ? getGestorRecords()
-            .filter((g) => g.gestorTipo === activeColab.gestorTipo && g.nome !== activeColab.nome)
+            .filter((g) => g.gestorTipo === activeColab.gestorTipo && g.nome !== (activeColab.gestorNome || activeColab.nome))
             .map((g) => `<option value="${escapeHtml(g.nome)}">${escapeHtml(g.cargo)}</option>`)
         : (db.colaboradores || [])
             .filter((c) => c.matricula !== activeColab.matricula)
@@ -960,7 +1015,7 @@
         id: `troca-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         criadoEm: new Date().toISOString(),
         status: 'EM_ANALISE',
-        solicitanteMatricula: activeColab.isGestor ? activeColab.cargo : activeColab.matricula,
+        solicitanteMatricula: String(activeColab.matricula || '').startsWith('GESTOR_') ? activeColab.cargo : activeColab.matricula,
         solicitanteNome: activeColab.nome,
         tipo,
         tipoLabel: tipo === 'DUPLA' ? 'Troca com a Dupla' : 'Troca Individual (1 pessoa)',
