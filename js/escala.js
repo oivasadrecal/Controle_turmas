@@ -434,26 +434,12 @@
     let found = allPeople.find((c) => normText(c.matricula) === stripped);
     if (found) return enrichColaboradorIfGestor(found);
 
-    found = allPeople.find(
-      (c) => normText(c.nome) === stripped || (c.apelido && normText(c.apelido) === stripped)
+    // Permite acesso por nome exato apenas para gestores sem matrícula cadastrada (ex.: Gestor de Apoio)
+    found = gestores.find(
+      (g) => normText(g.nome) === stripped || (g.apelido && normText(g.apelido) === stripped)
     );
-    if (found) return enrichColaboradorIfGestor(found);
+    if (found) return found;
 
-    const matches = allPeople.filter(
-      (c) =>
-        normText(c.nome).includes(stripped) ||
-        (c.apelido && normText(c.apelido).includes(stripped)) ||
-        (!c.isGestor && c.matricula.includes(stripped))
-    );
-    if (matches.length === 1) return enrichColaboradorIfGestor(matches[0]);
-    // If both the colaborador record and the synthetic gestor record matched the same person, prefer the enriched colaborador
-    if (matches.length === 2) {
-      const colRec = matches.find((m) => !m.isGestor);
-      const gesRec = matches.find((m) => m.isGestor);
-      if (colRec && gesRec && matchesGestorShortName(colRec.nome, gesRec.nome)) {
-        return enrichColaboradorIfGestor(colRec);
-      }
-    }
     return null;
   }
 
@@ -805,7 +791,7 @@
       });
       (db.colaboradores || []).forEach((c) => {
         if (c.matricula === activeColab.matricula) return;
-        opts.push(`<option value="${escapeHtml(displayColabName(c))} (${escapeHtml(c.matricula)})"></option>`);
+        opts.push(`<option value="${escapeHtml(displayColabName(c))}"></option>`);
       });
       dl.innerHTML = opts.join('');
     } else {
@@ -817,7 +803,7 @@
             .map((g) => `<option value="${escapeHtml(g.nome)}">${escapeHtml(g.cargo)}</option>`)
         : (db.colaboradores || [])
             .filter((c) => c.matricula !== activeColab.matricula)
-            .map((c) => `<option value="${escapeHtml(displayColabName(c))} (${escapeHtml(c.matricula)})"></option>`);
+            .map((c) => `<option value="${escapeHtml(displayColabName(c))}"></option>`);
       dl.innerHTML = targets.join('');
     }
   }
@@ -887,17 +873,6 @@
     }
   }
 
-  function populateAllColabsDatalist() {
-    if (!db) return;
-    const colabOpts = (db.colaboradores || []).map(
-      (c) => `<option value="${escapeHtml(c.matricula)}">${escapeHtml(c.nome)}</option>`
-    );
-    const gestorOpts = getGestorRecords().map(
-      (g) => `<option value="${escapeHtml(g.nome)}">${escapeHtml(g.cargo)}</option>`
-    );
-    document.getElementById('listAllColabs').innerHTML = [...colabOpts, ...gestorOpts].join('');
-  }
-
   async function initData() {
     const statusEl = document.getElementById('cloudStatusText');
     const fb = window.TurmasFirebase;
@@ -916,8 +891,6 @@
       db = JSON.parse(JSON.stringify(window.TURMAS_INITIAL_DB));
       if (statusEl) statusEl.textContent = 'Base local carregada';
     }
-
-    populateAllColabsDatalist();
 
     // Check URL query (?mat=4008256) or remembered matrícula
     const params = new URLSearchParams(window.location.search);
@@ -940,7 +913,7 @@
       const val = document.getElementById('inputMatricula').value;
       const col = findColaborador(val);
       if (!col) {
-        errEl.textContent = 'Matrícula ou nome não encontrado. Confira os números e tente novamente.';
+        errEl.textContent = 'Matrícula não encontrada. Confira os números digitados e tente novamente.';
         errEl.style.display = 'block';
         return;
       }

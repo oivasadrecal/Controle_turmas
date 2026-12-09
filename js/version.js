@@ -3,7 +3,7 @@
 // - MINOR (1.x.0): novas funcionalidades sem quebrar o existente
 // - MAJOR (x.0.0): grande reformulação estrutural ou mudança incompatível
 (function () {
-  window.APP_VERSION = '1.0.0';
+  window.APP_VERSION = '1.0.1';
   function applyVersion() {
     document.querySelectorAll('.app-version').forEach((el) => {
       el.textContent = 'v' + window.APP_VERSION;

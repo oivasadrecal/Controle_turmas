@@ -12,7 +12,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="Minha Escala" />
-  <link rel="stylesheet" href="escala.css?v=1.0.0" />
+  <link rel="stylesheet" href="escala.css?v=1.0.1" />
 </head>
 <body>
   <header class="portal-topbar">
@@ -29,19 +29,21 @@
   </header>
 
   <main class="portal-main">
-    <!-- Tela inicial: digitar matrícula ou nome -->
+    <!-- Tela inicial: digitar matrícula -->
     <section id="lookupSection" class="lookup-card">
       <div class="lookup-icon">🪪</div>
       <h2>Consulte sua Escala</h2>
-      <p>Digite sua <strong>matrícula</strong> (ou nome) para ver os dias, horários, folgas e solicitar trocas.</p>
+      <p>Digite sua <strong>matrícula</strong> para ver os dias, horários, folgas e solicitar trocas.</p>
       <form id="formLookup" class="lookup-form">
         <input
           type="text"
           id="inputMatricula"
           class="lookup-input"
-          list="listAllColabs"
-          placeholder="Ex: 4008256 ou seu nome..."
+          placeholder="Digite sua matrícula..."
           autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
           required
         />
         <div id="lookupError" class="lookup-error"></div>
@@ -85,7 +87,7 @@
       </div>
     </section>
 
-    <footer id="lookupCredit" class="portal-credit">Desenvolvido por <strong>oivasadrecal&#9889;.</strong> <span class="footer-sep">•</span> <span class="app-version">v1.0.0</span></footer>
+    <footer id="lookupCredit" class="portal-credit">Desenvolvido por <strong>oivasadrecal&#9889;.</strong> <span class="footer-sep">•</span> <span class="app-version">v1.0.1</span></footer>
   </main>
 
   <!-- Modal: Solicitar Troca de Escala -->
@@ -201,16 +203,15 @@
     </div>
   </div>
 
-  <datalist id="listAllColabs"></datalist>
   <datalist id="listSwapTargets"></datalist>
 
   <div id="toast" class="toast"></div>
 
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="js/initialData.js?v=20261206d"></script>
-  <script src="js/firebase.js?v=20261206d"></script>
-  <script src="js/escala.js?v=20261206d"></script>
-  <script src="js/version.js?v=1.0.0"></script>
+  <script src="js/initialData.js?v=1.0.1"></script>
+  <script src="js/firebase.js?v=1.0.1"></script>
+  <script src="js/escala.js?v=1.0.1"></script>
+  <script src="js/version.js?v=1.0.1"></script>
 </body>
 </html>
