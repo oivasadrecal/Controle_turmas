@@ -189,7 +189,11 @@
       const diff = diffDaysIso(dateIso, base);
       const pos = (((diff + offset) % cycle.length) + cycle.length) % cycle.length;
       const step = cycle[pos];
-      const loginPadrao = esc.loginPadrao || '';
+      const default24hLogin =
+        tipo === '4X2_24H' && step.works
+          ? (step.guarda === 'MANHÃ' ? '07:00' : step.guarda === 'NOITE' ? '22:30' : '14:00')
+          : '';
+      const loginPadrao = esc.loginPadrao || default24hLogin;
       return {
         works: step.works,
         guarda: step.guarda,

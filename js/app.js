@@ -32,26 +32,26 @@
     { works: false, guarda: null,    code: 'F', label: '2º dia FOLGA (pós-Noite)',    short: 'FOLGA 2/2' },
   ];
 
-  // 18-day cycle (Escala 24h): 4d MANHÃ -> 2d FOLGA -> 4d MADRUGADA/NOITE -> 2d FOLGA -> 4d TARDE -> 2d FOLGA
+  // 18-day cycle (Escala 24h): 4d MANHÃ (07:00–16:00) -> 2d FOLGA -> 4d MADRUGADA/NOITE (22:30–07:30) -> 2d FOLGA -> 4d TARDE (14:00–23:00) -> 2d FOLGA
   const CYCLE_4X2_24H = [
-    { works: true,  guarda: 'MANHÃ', code: 'M', label: '1º dia MANHÃ (06:00–15:00)',         short: 'MANHÃ 1/4' },
-    { works: true,  guarda: 'MANHÃ', code: 'M', label: '2º dia MANHÃ (06:00–15:00)',         short: 'MANHÃ 2/4' },
-    { works: true,  guarda: 'MANHÃ', code: 'M', label: '3º dia MANHÃ (06:00–15:00)',         short: 'MANHÃ 3/4' },
-    { works: true,  guarda: 'MANHÃ', code: 'M', label: '4º dia MANHÃ (06:00–15:00)',         short: 'MANHÃ 4/4' },
-    { works: false, guarda: null,    code: 'F', label: '1º dia FOLGA (pós-Manhã)',           short: 'FOLGA 1/2' },
-    { works: false, guarda: null,    code: 'F', label: '2º dia FOLGA (pós-Manhã)',           short: 'FOLGA 2/2' },
-    { works: true,  guarda: 'NOITE', code: 'N', label: '1º dia MADRUGADA / NOITE (22h–07h)', short: 'NOITE 1/4' },
-    { works: true,  guarda: 'NOITE', code: 'N', label: '2º dia MADRUGADA / NOITE (22h–07h)', short: 'NOITE 2/4' },
-    { works: true,  guarda: 'NOITE', code: 'N', label: '3º dia MADRUGADA / NOITE (22h–07h)', short: 'NOITE 3/4' },
-    { works: true,  guarda: 'NOITE', code: 'N', label: '4º dia MADRUGADA / NOITE (22h–07h)', short: 'NOITE 4/4' },
-    { works: false, guarda: null,    code: 'F', label: '1º dia FOLGA (pós-Madrugada)',       short: 'FOLGA 1/2' },
-    { works: false, guarda: null,    code: 'F', label: '2º dia FOLGA (pós-Madrugada)',       short: 'FOLGA 2/2' },
-    { works: true,  guarda: 'TARDE', code: 'T', label: '1º dia TARDE (14:00–23:00)',         short: 'TARDE 1/4' },
-    { works: true,  guarda: 'TARDE', code: 'T', label: '2º dia TARDE (14:00–23:00)',         short: 'TARDE 2/4' },
-    { works: true,  guarda: 'TARDE', code: 'T', label: '3º dia TARDE (14:00–23:00)',         short: 'TARDE 3/4' },
-    { works: true,  guarda: 'TARDE', code: 'T', label: '4º dia TARDE (14:00–23:00)',         short: 'TARDE 4/4' },
-    { works: false, guarda: null,    code: 'F', label: '1º dia FOLGA (pós-Tarde)',           short: 'FOLGA 1/2' },
-    { works: false, guarda: null,    code: 'F', label: '2º dia FOLGA (pós-Tarde)',           short: 'FOLGA 2/2' },
+    { works: true,  guarda: 'MANHÃ', code: 'M', label: '1º dia MANHÃ (07:00–16:00)',           short: 'MANHÃ 1/4' },
+    { works: true,  guarda: 'MANHÃ', code: 'M', label: '2º dia MANHÃ (07:00–16:00)',           short: 'MANHÃ 2/4' },
+    { works: true,  guarda: 'MANHÃ', code: 'M', label: '3º dia MANHÃ (07:00–16:00)',           short: 'MANHÃ 3/4' },
+    { works: true,  guarda: 'MANHÃ', code: 'M', label: '4º dia MANHÃ (07:00–16:00)',           short: 'MANHÃ 4/4' },
+    { works: false, guarda: null,    code: 'F', label: '1º dia FOLGA (pós-Manhã)',             short: 'FOLGA 1/2' },
+    { works: false, guarda: null,    code: 'F', label: '2º dia FOLGA (pós-Manhã)',             short: 'FOLGA 2/2' },
+    { works: true,  guarda: 'NOITE', code: 'N', label: '1º dia MADRUGADA / NOITE (22:30–07:30)', short: 'NOITE 1/4' },
+    { works: true,  guarda: 'NOITE', code: 'N', label: '2º dia MADRUGADA / NOITE (22:30–07:30)', short: 'NOITE 2/4' },
+    { works: true,  guarda: 'NOITE', code: 'N', label: '3º dia MADRUGADA / NOITE (22:30–07:30)', short: 'NOITE 3/4' },
+    { works: true,  guarda: 'NOITE', code: 'N', label: '4º dia MADRUGADA / NOITE (22:30–07:30)', short: 'NOITE 4/4' },
+    { works: false, guarda: null,    code: 'F', label: '1º dia FOLGA (pós-Madrugada)',         short: 'FOLGA 1/2' },
+    { works: false, guarda: null,    code: 'F', label: '2º dia FOLGA (pós-Madrugada)',         short: 'FOLGA 2/2' },
+    { works: true,  guarda: 'TARDE', code: 'T', label: '1º dia TARDE (14:00–23:00)',           short: 'TARDE 1/4' },
+    { works: true,  guarda: 'TARDE', code: 'T', label: '2º dia TARDE (14:00–23:00)',           short: 'TARDE 2/4' },
+    { works: true,  guarda: 'TARDE', code: 'T', label: '3º dia TARDE (14:00–23:00)',           short: 'TARDE 3/4' },
+    { works: true,  guarda: 'TARDE', code: 'T', label: '4º dia TARDE (14:00–23:00)',           short: 'TARDE 4/4' },
+    { works: false, guarda: null,    code: 'F', label: '1º dia FOLGA (pós-Tarde)',             short: 'FOLGA 1/2' },
+    { works: false, guarda: null,    code: 'F', label: '2º dia FOLGA (pós-Tarde)',             short: 'FOLGA 2/2' },
   ];
 
   function getCycle4x2Fixo(guarda) {
@@ -179,7 +179,11 @@
       const diff = diffDaysIso(dateIso, base);
       const pos = (((diff + offset) % cycle.length) + cycle.length) % cycle.length;
       const step = cycle[pos];
-      const loginPadrao = esc.loginPadrao || '';
+      const default24hLogin =
+        tipo === '4X2_24H' && step.works
+          ? (step.guarda === 'MANHÃ' ? '07:00' : step.guarda === 'NOITE' ? '22:30' : '14:00')
+          : '';
+      const loginPadrao = esc.loginPadrao || default24hLogin;
       return {
         works: step.works,
         guarda: step.guarda,
@@ -842,6 +846,58 @@
       });
       if (migratedDays.length > 0) loaded._migratedDayKeys = migratedDays;
       loaded.migracoes.clear_revezamento_default_info_v1 = true;
+      loaded._needsSaveAfterMigration = true;
+    }
+
+    // Atualiza horários padrão das equipes Escala 24h (4X2_24H): Manhã 07:00–16:00, Madrugada 22:30–07:30, Tarde 14:00–23:00
+    if (!loaded.migracoes.fix_24h_horarios_07_2230_v1) {
+      const mats24h = new Set(
+        (loaded.colaboradores || [])
+          .filter((c) => c.escalaDefinida && c.escala && c.escala.tipo === '4X2_24H')
+          .map((c) => c.matricula)
+      );
+      (loaded.duplasPadrao || []).forEach((d) => {
+        if (mats24h.has(d.matriculaElet1) || mats24h.has(d.matriculaElet2)) {
+          const hMap = d.horariosPorGuarda || {};
+          if (!hMap['MANHÃ'] || !hMap['MANHÃ'].login || hMap['MANHÃ'].login === '06:00') {
+            hMap['MANHÃ'] = { login: '07:00', refeicao: (hMap['MANHÃ'] && hMap['MANHÃ'].refeicao) || '12:00' };
+          }
+          if (!hMap['NOITE'] || !hMap['NOITE'].login || hMap['NOITE'].login === '22:00') {
+            const refN = hMap['NOITE'] && hMap['NOITE'].refeicao && hMap['NOITE'].refeicao !== '02:00'
+              ? hMap['NOITE'].refeicao
+              : '02:30';
+            hMap['NOITE'] = { login: '22:30', refeicao: refN };
+          }
+          if (!hMap['TARDE'] || !hMap['TARDE'].login) {
+            hMap['TARDE'] = { login: '14:00', refeicao: (hMap['TARDE'] && hMap['TARDE'].refeicao) || '18:30' };
+          }
+          d.horariosPorGuarda = hMap;
+        }
+      });
+
+      const todayIso = getLocalTodayIso();
+      const migratedDays = Array.isArray(loaded._migratedDayKeys) ? [...loaded._migratedDayKeys] : [];
+      Object.keys(loaded.escalasDiarias || {}).forEach((dayKey) => {
+        const entry = loaded.escalasDiarias[dayKey];
+        if (!entry || !Array.isArray(entry.rows) || (entry.data && entry.data < todayIso)) return;
+        let changed = false;
+        entry.rows.forEach((r) => {
+          if (!mats24h.has(r.matriculaElet1) && !mats24h.has(r.matriculaElet2)) return;
+          if (entry.guarda === 'MANHÃ' && r.horarioLogin === '06:00') {
+            r.horarioLogin = '07:00';
+            changed = true;
+          } else if (entry.guarda === 'NOITE' && r.horarioLogin === '22:00') {
+            r.horarioLogin = '22:30';
+            if (r.horarioRefeicao === '02:00') r.horarioRefeicao = '02:30';
+            changed = true;
+          }
+        });
+        if (changed) {
+          if (!migratedDays.includes(dayKey)) migratedDays.push(dayKey);
+        }
+      });
+      if (migratedDays.length > 0) loaded._migratedDayKeys = migratedDays;
+      loaded.migracoes.fix_24h_horarios_07_2230_v1 = true;
       loaded._needsSaveAfterMigration = true;
     }
 
@@ -1992,12 +2048,12 @@
         return;
       }
 
-      const groupNormal = [];
-      const group07 = [];
+      const groupsByLogin = new Map();
       workingToday.forEach((c) => {
         const sh = getColaboradorShift(c, selectedDate);
-        if (sh.loginPadrao === '07:00') group07.push(c);
-        else groupNormal.push(c);
+        const hr = sh.loginPadrao || defH.login;
+        if (!groupsByLogin.has(hr)) groupsByLogin.set(hr, []);
+        groupsByLogin.get(hr).push(c);
       });
 
       const viaturas = db.viaturas || [];
@@ -2006,7 +2062,7 @@
           ? ['11:30', '12:00', '12:30', '13:00', '13:30']
           : selectedGuarda === 'TARDE'
             ? ['18:00', '18:30', '19:00', '19:30']
-            : ['02:00', '02:30', '03:00'];
+            : ['02:30', '03:00', '02:00'];
 
       let vtIdx = 0;
       const pushGroup = (grp, loginHour) => {
@@ -2038,8 +2094,9 @@
         }
       };
 
-      pushGroup(groupNormal, defH.login);
-      pushGroup(group07, '07:00');
+      Array.from(groupsByLogin.keys())
+        .sort()
+        .forEach((hr) => pushGroup(groupsByLogin.get(hr), hr));
       msg = ` (${generated.length} turmas sugeridas para ${selectedGuarda}!)`;
     } else {
       const filledCount = generated.length;
@@ -2821,8 +2878,8 @@
     const sel = document.getElementById('escala24hOffset');
     if (!sel) return;
     const quick = [
-      { value: 0, label: '☀️ 1º dia MANHÃ (06:00–15:00) → depois Madrugada → depois Tarde' },
-      { value: 6, label: '🌙 1º dia MADRUGADA / NOITE (22:00–07:00) → depois Tarde → depois Manhã' },
+      { value: 0, label: '☀️ 1º dia MANHÃ (07:00–16:00) → depois Madrugada → depois Tarde' },
+      { value: 6, label: '🌙 1º dia MADRUGADA / NOITE (22:30–07:30) → depois Tarde → depois Manhã' },
       { value: 12, label: '🌇 1º dia TARDE (14:00–23:00) → depois Manhã → depois Madrugada' },
     ];
     const quickValues = new Set(quick.map((q) => q.value));
@@ -3630,22 +3687,19 @@
           infoGuarda: existingDupla ? existingDupla.infoGuarda || '' : '',
         });
 
-        // Ensure the saved dupla rotates across all 3 shifts (MANHÃ, NOITE, TARDE) with standard 24h hours
+        // Ensure the saved dupla rotates across all 3 shifts (MANHÃ 07:00–16:00, NOITE 22:30–07:30, TARDE 14:00–23:00)
         const savedDupla = db.duplasPadrao.find(
           (d) => d.matriculaElet1 === col1.matricula && (d.matriculaElet2 || '') === mat2
         );
         if (savedDupla) {
           savedDupla.guarda = 'AUTO';
           const hMap = savedDupla.horariosPorGuarda || {};
-          if (!hMap['MANHÃ'] || hMap['MANHÃ'].login === '07:00') {
-            hMap['MANHÃ'] = { login: getDefaultHorarios('MANHÃ').login, refeicao: getDefaultHorarios('MANHÃ').refeicao };
-          }
-          if (!hMap['NOITE']) {
-            hMap['NOITE'] = { login: getDefaultHorarios('NOITE').login, refeicao: getDefaultHorarios('NOITE').refeicao };
-          }
-          if (!hMap['TARDE']) {
-            hMap['TARDE'] = { login: getDefaultHorarios('TARDE').login, refeicao: getDefaultHorarios('TARDE').refeicao };
-          }
+          hMap['MANHÃ'] = { login: '07:00', refeicao: (hMap['MANHÃ'] && hMap['MANHÃ'].refeicao) || '12:00' };
+          hMap['NOITE'] = {
+            login: '22:30',
+            refeicao: (hMap['NOITE'] && hMap['NOITE'].refeicao && hMap['NOITE'].refeicao !== '02:00') ? hMap['NOITE'].refeicao : '02:30',
+          };
+          hMap['TARDE'] = { login: '14:00', refeicao: (hMap['TARDE'] && hMap['TARDE'].refeicao) || '18:30' };
           savedDupla.horariosPorGuarda = hMap;
         }
 

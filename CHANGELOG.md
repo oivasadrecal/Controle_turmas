@@ -5,6 +5,10 @@ Padrão adotado: **Versionamento Semântico (`MAJOR.MINOR.PATCH`)**
 - **MINOR (`1.X.0`):** nova funcionalidade adicionada ao sistema.
 - **PATCH (`1.0.X`):** correção de erro, ajuste de texto ou pequeno refinamento.
 
+## v1.0.2 — 2026-12-09
+- Corrigidos os horários padrão da **Escala 24h (4x2 — Manhã → Madrugada → Tarde)**: Manhã de **07:00 às 16:00**, Madrugada de **22:30 às 07:30** e Tarde mantida de **14:00 às 23:00** (tanto no painel de controle quanto no Portal da Escala).
+- Migração automática atualiza as equipes 24h já cadastradas para os novos horários.
+
 ## v1.0.1 — 2026-12-09
 - Removida a lista suspensa de todos os colaboradores/matrículas no campo de acesso do Portal da Escala (`escala.html`), garantindo privacidade na consulta.
 - Consulta no portal ajustada para exigir a matrícula exata do colaborador (mantendo acesso por nome exato para Gestores de Apoio sem matrícula) e removida a exibição da matrícula de terceiros no seletor de troca.
