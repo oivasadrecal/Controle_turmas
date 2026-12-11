@@ -3,6 +3,7 @@
 (() => {
   const DAYS_FULL = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
   const LAST_MAT_KEY = 'controle_turmas_portal_mat_v1';
+  const SWAP_ENABLED = false; // Solicitação de troca desabilitada temporariamente
 
   const CYCLE_4X2_MT = [
     { works: true,  guarda: 'MANHÃ', code: 'M', short: 'MANHÃ 1/4' },
@@ -813,7 +814,7 @@
   }
 
   function openSwapModal(prefillDateIso) {
-    if (!activeColab) return;
+    if (!SWAP_ENABLED || !activeColab) return;
     document.getElementById('formTroca').reset();
     document.getElementById('formTroca').style.display = 'block';
     document.getElementById('swapSuccessState').style.display = 'none';
@@ -976,7 +977,7 @@
 
     document.getElementById('formTroca').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!activeColab) return;
+      if (!SWAP_ENABLED || !activeColab) return;
       const btn = document.getElementById('btnSubmitSwap');
       btn.disabled = true;
       btn.textContent = 'Enviando...';

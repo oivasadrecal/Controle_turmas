@@ -5,6 +5,9 @@ Padrão adotado: **Versionamento Semântico (`MAJOR.MINOR.PATCH`)**
 - **MINOR (`1.X.0`):** nova funcionalidade adicionada ao sistema.
 - **PATCH (`1.0.X`):** correção de erro, ajuste de texto ou pequeno refinamento.
 
+## v1.0.3 — 2026-12-11
+- Desabilitada temporariamente a opção **Solicitar Troca** no Portal do Colaborador (`escala.html`) enquanto o fluxo de trocas é definido (estrutura mantida pronta para reativação).
+
 ## v1.0.2 — 2026-12-09
 - Corrigidos os horários padrão da **Escala 24h (4x2 — Manhã → Madrugada → Tarde)**: Manhã de **07:00 às 16:00**, Madrugada de **22:30 às 07:30** e Tarde mantida de **14:00 às 23:00** (tanto no painel de controle quanto no Portal da Escala).
 - Migração automática atualiza as equipes 24h já cadastradas para os novos horários.
